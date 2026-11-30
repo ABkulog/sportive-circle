@@ -8804,3 +8804,42 @@ def test_students_old_posts_leave_the_feed_while_posting_is_paused(accounts, cli
     feed = client.get("/feed").data.decode()
     assert "YOOO JOIN UP" not in feed and "Practice moved to 6" in feed
     assert "YOOO JOIN UP" in client.get(f"/u/{me}").data.decode()           # not deleted: on AB's profile
+
+
+def test_delete_a_chat_removes_it_for_you_only(accounts, client, app):
+    """FR-SOC-12: Delete chat (top of a direct-message chat) removes the whole chat from your Messages, for you
+    only, like Instagram: the other person keeps it, their unread messages count as read, and a new message after
+    that starts a fresh chat with only the new message."""
+    accounts.signup(email="maya@uw.edu", name="Maya Chen")
+    maya = _user_id(app, "maya@uw.edu")
+    accounts.logout()
+    accounts.signup(email="jordan@uw.edu", name="Jordan Rivera")
+    jordan = _user_id(app, "jordan@uw.edu")
+    _friends(app, maya, jordan)
+    client.post(f"/messages/{maya}", data={"body": "old secret plan"})
+    _as(accounts, "maya")
+    client.post(f"/messages/{jordan}", data={"body": "lol ok"})
+    _as(accounts, "jordan")
+    client.post(f"/messages/{maya}", data={"body": "unread one"})
+    _as(accounts, "maya")
+    page = client.get(f"/messages/{jordan}").data.decode()
+    assert "Delete chat" in page and "removed for you only" in page
+    _as(accounts, "jordan")
+    client.post(f"/messages/{maya}", data={"body": "another unread"})
+    _as(accounts, "maya")
+    client.post(f"/messages/{jordan}/delete")
+    inbox = client.get("/messages").data.decode()
+    assert "old secret plan" not in inbox and "another unread" not in inbox
+    assert "old secret plan" not in client.get(f"/messages/{jordan}").data.decode()
+    with app.app_context():
+        assert get_db().execute("SELECT COUNT(*) FROM direct_messages WHERE recipient_id = ? AND read_at IS NULL",
+                                (maya,)).fetchone()[0] == 0
+    _as(accounts, "jordan")                                                 # Jordan still has the whole chat
+    assert "old secret plan" in client.get(f"/messages/{maya}").data.decode()
+    client.post(f"/messages/{maya}", data={"body": "you there?"})
+    _as(accounts, "maya")                                                   # a fresh chat: only the new message
+    thread = client.get(f"/messages/{jordan}").data.decode()
+    assert "you there?" in thread and "old secret plan" not in thread and "lol ok" not in thread
+    assert "you there?" in client.get("/messages").data.decode()
+    poll = client.get(f"/messages/{jordan}/poll?after=0").get_json()
+    assert [m["body"] for m in poll["messages"]] == ["you there?"]

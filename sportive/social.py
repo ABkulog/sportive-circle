@@ -542,9 +542,11 @@ def inbox():
                    WHERE x.sender_id = u.id AND x.recipient_id = :me AND x.read_at IS NULL) AS unread
            FROM direct_messages m
            JOIN users u ON u.id = CASE WHEN m.sender_id = :me THEN m.recipient_id ELSE m.sender_id END
-           WHERE m.id IN (SELECT MAX(id) FROM direct_messages
-                          WHERE sender_id = :me OR recipient_id = :me
-                          GROUP BY CASE WHEN sender_id = :me THEN recipient_id ELSE sender_id END)
+           WHERE m.id IN (SELECT MAX(d.id) FROM direct_messages d
+                          WHERE (d.sender_id = :me OR d.recipient_id = :me)
+                            AND d.id > COALESCE((SELECT c.upto_id FROM chat_clears c WHERE c.user_id = :me AND c.other_id =
+                                       CASE WHEN d.sender_id = :me THEN d.recipient_id ELSE d.sender_id END), 0)
+                          GROUP BY CASE WHEN d.sender_id = :me THEN d.recipient_id ELSE d.sender_id END)
              AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = :me)
              AND u.id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = :me)
              AND u.suspended = 0
@@ -568,7 +570,14 @@ def inbox():
 MAX_SHOWN_MESSAGES = 500  # a chat shows its newest 500 messages, oldest first
 
 
+def cleared_upto(me, other):
+    """The last message id of this chat I deleted from my Messages (0 if I never did)."""
+    row = get_db().execute("SELECT upto_id FROM chat_clears WHERE user_id = ? AND other_id = ?", (me, other)).fetchone()
+    return row[0] if row else 0
+
+
 def _thread_rows(me, other, after=0):
+    after = max(after, cleared_upto(me, other))  # a chat I deleted starts fresh after that point
     return get_db().execute(
         f"""SELECT * FROM (
                SELECT m.*, u.full_name, u.avatar_updated, ge.title AS game_title, ge.sport AS game_sport,
@@ -661,6 +670,27 @@ def delete_message():
         return jsonify(id=message_id, deleted=True, body=DELETED_TEXT)
     return redirect(url_for("social.thread", user_id=message["recipient_id"]) if kind == "dm"
                     else url_for("social.event_chat", event_id=message["event_id"]))
+
+
+@bp.route("/messages/<int:user_id>/delete", methods=("POST",))
+@login_required
+def delete_chat(user_id):
+    """Delete a whole chat from your Messages, for you only (like Instagram): the other person keeps it, and if
+    either of you writes again it starts as a new chat. Their unread messages in it count as read."""
+    me, db = g.user["id"], get_db()
+    last = db.execute("""SELECT MAX(id) FROM direct_messages
+                         WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)""",
+                      (me, user_id, user_id, me)).fetchone()[0]
+    if last:
+        db.execute("""INSERT INTO chat_clears (user_id, other_id, upto_id, cleared_at) VALUES (?, ?, ?, ?)
+                      ON CONFLICT(user_id, other_id) DO UPDATE SET upto_id = excluded.upto_id,
+                                                                   cleared_at = excluded.cleared_at""",
+                   (me, user_id, last, to_db(now_local())))
+        db.execute("UPDATE direct_messages SET read_at = ? WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL",
+                   (to_db(now_local()), user_id, me))
+        db.commit()
+        flash("Chat deleted.", "success")
+    return redirect(url_for("social.inbox"))
 
 
 @bp.route("/chat/react", methods=("POST",))

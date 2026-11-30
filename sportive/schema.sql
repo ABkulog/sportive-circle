@@ -541,3 +541,13 @@ CREATE TABLE IF NOT EXISTS dead_links (
     last_status  TEXT NOT NULL DEFAULT '',    -- "404", "no answer"...
     last_checked TEXT NOT NULL
 );
+
+-- "Delete chat": a person removed a direct-message chat from their own Messages. Messages up to upto_id stay hidden
+-- for them (the other person still has the whole chat); anything sent after shows again as a fresh chat.
+CREATE TABLE IF NOT EXISTS chat_clears (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    other_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    upto_id    INTEGER NOT NULL,
+    cleared_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, other_id)
+);
