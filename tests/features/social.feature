@@ -44,3 +44,11 @@ Feature: Friends and messages
     And "Jordan Rivera" messages "Maya Chen" "rude message"
     When "Maya Chen" reports that message as harassment
     Then admins have 1 open report saying "rude message"
+
+  @FR-SOC-12
+  Scenario: Delete a chat for yourself
+    Given "Maya Chen" and "Jordan Rivera" are friends
+    And "Jordan Rivera" messages "Maya Chen" "old secret plan"
+    When "Maya Chen" deletes her chat with "Jordan Rivera"
+    Then "Maya Chen" doesn't see "old secret plan" in her messages
+    And "Jordan Rivera" still sees "old secret plan" in his chat with "Maya Chen"

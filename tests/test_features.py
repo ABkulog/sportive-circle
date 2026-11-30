@@ -562,6 +562,12 @@ def send_dm(world, sender, recipient, text):
                                  follow_redirects=True), person.client)
 
 
+@when(parsers.parse('"{name}" deletes her chat with "{other}"'))
+def delete_chat(world, name, other):
+    person = world.person(name)
+    world.saw(person.client.post(f"/messages/{world.person(other).id}/delete", follow_redirects=True), person.client)
+
+
 @when(parsers.parse('"{name}" searches for "{query}"'))
 def search(world, name, query):
     person = world.person(name)
@@ -752,6 +758,16 @@ def sees_badge_in_my_clubs(world, name, badge, club):
 def has_message(world, name, text):
     assert world.db("SELECT 1 FROM direct_messages WHERE recipient_id = ? AND body = ?",
                     (world.person(name).id, text))
+
+
+@then(parsers.re(r'"(?P<name>[^"]+)" doesn\'t see "(?P<text>[^"]+)" in her messages'))
+def not_in_messages(world, name, text):
+    assert text not in world.person(name).client.get("/messages").data.decode()
+
+
+@then(parsers.re(r'"(?P<name>[^"]+)" still sees "(?P<text>[^"]+)" in his chat with "(?P<other>[^"]+)"'))
+def still_in_chat(world, name, text, other):
+    assert text in world.person(name).client.get(f"/messages/{world.person(other).id}").data.decode()
 
 
 @then(parsers.parse('"{name}" has no messages'))

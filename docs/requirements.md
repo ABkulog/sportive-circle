@@ -266,6 +266,7 @@ until demanded"). The last version with them is the git tag `ranks-and-news-v1`.
 | FR-SOC-9 | Game chats hide people blocked either way (their messages, reactions and unread counts) and suspended people's messages. | Must | ✅ |
 | FR-SOC-10 | Suspended people disappear from game player lists (past games too), club member lists, invite lists and open chats. | Must | ✅ |
 | FR-SOC-11 | Hold one of your own messages (DM or game chat) and tap **Delete** to delete it for everyone: its words, photo, game card and reactions are gone and it shows "🚫 Message deleted" in its place, for the other person too on their next check (and in the inbox preview). A report made before keeps its saved copy. | Should | ✅ |
+| FR-SOC-12 | **Delete chat.** At the top of a direct-message chat, **Delete chat** (after an are-you-sure) removes the whole chat from your Messages, for you only, like Instagram: the other person keeps it, and their unread messages in it count as read. If either of you writes again, it starts as a fresh chat with only the new messages. | Must | ✅ |
 
 ### Notifications (NOTIF)
 
