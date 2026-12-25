@@ -8764,6 +8764,14 @@ def test_clubs_choose_who_sees_their_practice_times(accounts, client, app):
     assert "Tue 7 PM" not in page() and "for members and followers" in page()
     client.post(f"/clubs/{club_id}/follow")
     assert "Tue 7 PM" in page()                                                    # a follower sees it
+    with app.app_context():
+        get_db().execute("UPDATE clubs SET schedule_visibility = 'private' WHERE id = ?", (club_id,))
+        get_db().commit()
+    assert "Tue 7 PM" not in page() and "for members only" in page()               # following isn't enough
+    with app.app_context():
+        get_db().execute("UPDATE club_members SET role = 'member' WHERE club_id = ?", (club_id,))
+        get_db().commit()
+    assert "Tue 7 PM" in page()                                                    # an approved member sees it
     accounts.logout()
     with app.app_context():
         get_db().execute("UPDATE clubs SET schedule_visibility = 'public' WHERE id = ?", (club_id,))

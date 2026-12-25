@@ -60,7 +60,7 @@
       <select name="schedule_visibility">
         {% for value, text in schedule_seen_by.items() %}<option value="{{ value }}" {% if form.get('schedule_visibility', 'uw') == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
       </select>
-      <small class="muted">Keeping it lowkey? Pick "Only members and followers".</small></label>
+      <small class="muted">Keeping it lowkey? Pick "Only members": anyone can follow a club, but only people you approve are members.</small></label>
     <div class="row row-pair">
       <label class="field"><span>Dues <em>(optional, blank = free)</em></span>
         <input name="dues" maxlength="60" value="{{ form.get('dues', '') }}" placeholder="$40/quarter"></label>

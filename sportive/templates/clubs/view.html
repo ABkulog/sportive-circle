@@ -53,7 +53,7 @@
       {% if club.meets %}{% set _ = facts.append('Meets ' ~ club.meets) %}{% endif %}
       {% if club.location %}{% set _ = facts.append(club.location) %}{% endif %}
     {% elif club.meets or club.location %}
-      {% set _ = facts.append('Practice times: ' ~ ('for members and followers' if club.schedule_visibility == 'members' else 'log in to see')) %}
+      {% set _ = facts.append('Practice times: ' ~ {'members': 'for members and followers', 'private': 'for members only'}.get(club.schedule_visibility, 'log in to see')) %}
     {% endif %}
     {% if club.dues %}{% set _ = facts.append('Dues: ' ~ club.dues) %}{% endif %}
     {% if facts %}<p class="club-facts muted">{{ facts|join(' · ') }}</p>{% endif %}
