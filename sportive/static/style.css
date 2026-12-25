@@ -8,6 +8,7 @@
 :root {
   color-scheme: light;         /* form controls stay light, even when the phone is in dark mode */
   --purple: #4b2e83;           /* Spirit Purple: header, main buttons, links, active tab */
+  --verified: #0095f6;         /* the verified club check: Instagram's blue */
   --purple-strong: #32006e;    /* Husky Purple: hover and pressed */
   --gold: #b7a57a;             /* Husky Gold: the line under the header, bars under titles */
   --gold-light: #e8e3d3;       /* Husky Gold (web): soft highlights */
@@ -1357,10 +1358,10 @@ html.keyboard-open .chat-composer { padding-bottom: 10px; }
 
 /* ------------------------------------------------------------------ Clubs posting to everyone */
 /* The verified club mark: a purple seal with a white check, next to the club's name everywhere it posts */
-.verified-badge { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; color: var(--purple); font-weight: 700; font-size: .9em; }
+.verified-badge { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; color: var(--verified); font-weight: 700; font-size: .9em; }
 .verified-badge svg { width: 1.15em; height: 1.15em; flex: none; }
-.verified-badge .seal { fill: var(--purple); }
-.verified-badge .tick { stroke: var(--on-accent); }
+.verified-badge .seal { fill: var(--verified); }
+.verified-badge .tick { stroke: #fff; }
 .feed-card.is-club { box-shadow: inset 3px 0 0 var(--purple), var(--shadow, 0 1px 2px rgb(0 0 0 / .06)); }
 .club-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .club-links form { margin: 0; }

@@ -723,7 +723,8 @@ def edit(club_id):
 
 MEMBER_ROLES = ("member", "officer")
 # Who can see a club's practice times and place (its choice; UW students by default)
-SCHEDULE_SEEN_BY = {"uw": "UW students (logged in)", "members": "Only members and followers", "public": "Anyone"}
+SCHEDULE_SEEN_BY = {"uw": "UW students (logged in)", "members": "Members and followers",
+                    "private": "Only members (people you approved)", "public": "Anyone"}
 SHOW_FOLLOWERS_FROM = 10  # a club's follower count shows from 10: "4 followers" makes a club look empty
 
 
@@ -732,6 +733,8 @@ def can_see_schedule(club, role):
     seen_by = club["schedule_visibility"] if "schedule_visibility" in club.keys() else "uw"
     if seen_by == "public" or role == "officer" or is_admin():
         return True
+    if seen_by == "private":  # lowkey clubs: only people the officers let in (anyone can follow a club)
+        return role in ("member", "officer")
     if seen_by == "members":
         return role in ("member", "officer", "follower")
     return g.get("user") is not None
