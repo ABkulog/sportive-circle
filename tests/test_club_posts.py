@@ -383,7 +383,7 @@ def test_small_clarity_fixes(accounts, client):
     accounts.signup()
     assert "Show &#34;Seen&#34; in messages" in client.get("/settings").data.decode() or \
         'Show "Seen" in messages' in client.get("/settings").data.decode()
-    assert ">Online (esports)</option>" in client.get("/?scope=all").data.decode()
+    # (Online used to be labelled in Play's place filter, which is gone: one row of chips only)
 
 
 def test_the_clubs_tab_finds_and_registers_clubs(accounts, client, app):

@@ -15,7 +15,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, r
                    request, session, url_for)
 
 from .auth import login_required, safe_next
-from .constants import SPORT_EMOJI
+from .constants import sport_mark
 from .db import get_db
 from markupsafe import Markup, escape
 
@@ -294,7 +294,7 @@ def shared_game(row):
     if "game_title" not in row.keys() or row["game_title"] is None:
         return None
     return {"title": row["game_title"], "when": fmt_when(row["game_starts"]), "where": row["game_location"] or "Place shown in the game",
-            "emoji": SPORT_EMOJI.get(row["game_sport"], ""), "cancelled": bool(row["game_cancelled"]),
+            "emoji": sport_mark(row["game_sport"]), "cancelled": bool(row["game_cancelled"]),
             "url": url_for("events.detail", event_id=row["event_id"])}
 
 

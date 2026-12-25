@@ -124,7 +124,7 @@
   {# Their sports as round "highlights" in one row that scrolls sideways, like Instagram's story highlights #}
   <ul class="profile-highlights" aria-label="Sports">
     {% for s in sports %}
-      <li><a href="{{ url_for('posts.feed', sport=s) }}"><span class="highlight-ring" aria-hidden="true">{{ SPORT_EMOJI[s] }}</span><span class="highlight-name">{{ SPORTS[s].split(' / ')[0] }}</span></a></li>
+      <li><a href="{{ url_for('posts.feed', sport=s) }}"><span class="highlight-ring" aria-hidden="true">{{ SPORTS[s][:1] }}</span><span class="highlight-name">{{ SPORTS[s].split(' / ')[0] }}</span></a></li>
     {% endfor %}
     {% if me %}<li><a href="{{ url_for('profile.edit_sports') }}"><span class="highlight-ring is-new" aria-hidden="true">＋</span><span class="highlight-name">{{ 'Edit' if sports else 'Your sports' }}</span></a></li>
     {% elif not sports %}<li class="muted">No sports picked yet.</li>{% endif %}

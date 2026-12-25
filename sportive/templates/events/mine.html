@@ -28,7 +28,7 @@
   <h2>Past</h2>
   <ul class="past-list card">
     {% for e in past %}
-      <li><a href="{{ url_for('events.detail', event_id=e.id) }}">{{ SPORT_EMOJI[e.sport] }} {{ event_title(e) }}</a>
+      <li><a href="{{ url_for('events.detail', event_id=e.id) }}">{{ event_title(e) }}</a>
         <span class="muted">{{ e.starts_at|when }}</span></li>
     {% endfor %}
   </ul>

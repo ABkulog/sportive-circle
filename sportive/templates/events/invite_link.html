@@ -11,9 +11,9 @@
   {% if event %}
     <h1>{{ inviter.full_name.split()[0] }} wants you in their game</h1>
     {% if closed %}{# a club's members-only schedule stays with the club, even if the link is forwarded #}
-    <p class="invite-game"><span aria-hidden="true">{{ SPORT_EMOJI[event.sport] }}</span> <strong>A {{ event.club_name }} members' event</strong></p>
+    <p class="invite-game"><strong>A {{ event.club_name }} members' event</strong></p>
     {% else %}
-    <p class="invite-game"><span aria-hidden="true">{{ SPORT_EMOJI[event.sport] }}</span> <strong>{{ event_title(event) }}</strong><br>
+    <p class="invite-game"><strong>{{ event_title(event) }}</strong><br>
       <span class="muted">{{ event.starts_at|when }} · {{ 'Place shown once you\'re in' if hidden else event.location }}</span></p>
     {% endif %}
     {% if closed %}<p class="muted">This game is for {{ event.club_name }} members.{% if not g.user %} Sign up anyway and

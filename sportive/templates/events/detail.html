@@ -22,7 +22,7 @@
 {% if event.i_am_going and first_game %}{{ install_tip(title="Want your games one tap away?") }}{% endif %}
 <article class="card detail">
   <div class="detail-head">
-    <div class="event-emoji big" aria-hidden="true">{{ SPORT_EMOJI[event.sport] }}</div>
+    <div class="event-emoji big" aria-hidden="true">{{ SPORTS[event.sport][:1] }}</div>
     <div>
       <h1>{{ event_title(event) }}</h1>
       <div class="badges">

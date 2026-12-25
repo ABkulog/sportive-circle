@@ -10,7 +10,7 @@
       {% for key, label in SPORTS.items() %}
         <label class="chip-check">
           <input type="checkbox" name="sports" value="{{ key }}" {% if key in form.getlist('sports') %}checked{% endif %}>
-          <span>{{ SPORT_EMOJI[key] }} {{ label }}</span>
+          <span>{{ label }}</span>
         </label>
       {% endfor %}
     </div>
@@ -119,7 +119,7 @@
   {% set left = spots_left(e) %}
   {# The title link is stretched over the whole card (CSS), so the Join button can sit on top of it. #}
   <div class="card event-card {% if e.cancelled %}is-cancelled{% endif %}" id="game-{{ e.id }}">
-    <div class="event-emoji" aria-hidden="true">{{ SPORT_EMOJI[e.sport] }}</div>
+    <div class="event-emoji" aria-hidden="true">{{ SPORTS[e.sport][:1] }}</div>
     <div class="event-body">
       <a class="event-title event-link" href="{{ url_for('events.detail', event_id=e.id) }}">{{ event_title(e) }}</a>
       <div class="event-meta">
@@ -180,7 +180,7 @@
     <img class="club-logo" src="{{ url_for('clubs.logo', club_id=club_id or club.id, v=version) }}" alt=""
          width="{{ size }}" height="{{ size }}" style="--size: {{ size }}px" loading="lazy">
   {%- else -%}
-    <span class="club-emoji" style="--size: {{ size }}px" aria-hidden="true">{{ SPORT_EMOJI[sport or club.sport] }}</span>
+    <span class="club-emoji" style="--size: {{ size }}px" aria-hidden="true">{{ SPORTS[sport or club.sport][:1] }}</span>
   {%- endif -%}
 {% endmacro %}
 

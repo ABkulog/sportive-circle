@@ -4,7 +4,7 @@
 {% block content %}
 <header class="chat-header">
   <a class="chat-back" href="{{ url_for('events.detail', event_id=event.id) }}" aria-label="Back to the event"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-  <span class="event-emoji" aria-hidden="true">{{ SPORT_EMOJI[event.sport] }}</span>
+  <span class="event-emoji" aria-hidden="true">{{ SPORTS[event.sport][:1] }}</span>
   <div>
     <h1>{{ event_title(event) }}</h1>
     <p class="muted">{{ when }} · {{ event.location }} · {{ people }} going</p>

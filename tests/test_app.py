@@ -1060,7 +1060,7 @@ def test_this_month_filter(accounts, client, app, monkeypatch):
     monkeypatch.setattr(events, "now_local", lambda: datetime(2026, 9, 27, 12, 0))
     page = client.get("/?when=month").data
     assert b"September game" in page and b"Next month game" not in page
-    assert b'value="month" selected>Rest of September<' in page and b">Next 7 days<" in page
+    assert b">Today<" in page and b">This week<" in page   # the month filter works from a link, but isn't a chip
     everything = client.get("/").data
     assert b"September game" in everything and b"Next month game" in everything
 
@@ -1946,6 +1946,27 @@ def test_club_quick_filters(accounts, client, app):
     assert "UW Spikeball Club" in everyone and "UW Competitive Spikeball" in everyone
     beginner = client.get("/clubs?easy=beginner&easy=free&easy=no_tryouts").data.decode()
     assert "UW Spikeball Club" in beginner and "UW Competitive Spikeball" not in beginner
+    # One row of chips: the only quick filter shown is "Beginner friendly", and "Show me" is gone
+    assert "Beginner friendly" in everyone and "No tryouts</span>" not in everyone and 'name="show"' not in everyone
+    only_beginners = client.get("/clubs?easy=beginner").data.decode()
+    assert "UW Spikeball Club" in only_beginners and "UW Competitive Spikeball" not in only_beginners
+
+
+def test_filters_are_one_row_of_chips_with_no_emojis(accounts, client, app):
+    accounts.signup(email="host@uw.edu", sports=("basketball",))
+    play = client.get("/").data.decode()
+    bar = play[play.index('aria-label="Filter games"'):]
+    bar = bar[:bar.index("</form>")]
+    for chip in (">All<", ">My sports<", "Sport ▾", ">Today<", ">This week<"):
+        assert chip in bar
+    for gone in ('name="location"', 'name="skill"', 'name="open"', "Filters", 'type="radio"'):
+        assert gone not in bar
+    assert "🏀" not in play and "🏀" not in client.get("/clubs").data.decode()
+    # "Today" toggles: on, then the same chip turns it off
+    today = client.get("/?scope=all&when=today").data.decode()
+    assert 'href="/?scope=all"' in today
+    # Old links with filters that are no longer shown still work
+    assert client.get("/?scope=all&skill=Casual&open=2").status_code == 200
 
 
 def test_clubs_featured_on_landing_and_home(accounts, client, app):
@@ -3103,7 +3124,7 @@ def test_clubs_for_you_first_then_a_to_z_and_adding_one_is_a_small_link(accounts
         get_db().execute("UPDATE clubs SET who_can_join = 'women' WHERE name = 'Beta Tennis Club'")
         get_db().commit()
     assert "Beta Tennis Club" not in client.get("/clubs?show=men").data.decode()
-    assert "Beta Tennis Club" not in client.get("/clubs").data.decode()     # remembered
+    assert "Beta Tennis Club" in client.get("/clubs").data.decode()         # not remembered: the control is gone
     assert "Beta Tennis Club" in client.get("/clubs?show=all").data.decode()
     order = [page.index(name) for name in ("For you", "Beta Tennis Club", "Zed Tennis Club", "All clubs, A–Z",
                                            "Alpha Rowing Club")]
@@ -5135,7 +5156,7 @@ def test_full_games_have_their_own_tab(accounts, client, app):
     _as(accounts, "Sam")
     client.post(f"/events/{full_id}/join")                        # Maya + Sam = 2 of 2: full
     feed = client.get("/?scope=all").data.decode()
-    assert "Packed run" in feed and ">Full</span>" in feed           # Sam is in it: his own games always show
+    assert "Packed run" in feed                                      # Sam is in it: his own games always show
     assert "Packed run" not in client.get("/?scope=full").data.decode()
     _as(accounts, "Me")
     feed = client.get("/?scope=all").data.decode()
@@ -8618,9 +8639,9 @@ def test_map_place_panel_lists_its_games_and_fills_in_place_and_sport(accounts, 
     page = client.get("/?scope=all").data.decode()
     spots = {s["name"]: s for s in json.loads(page.split('id="play-spots">')[1].split("</script>")[0])}
     denny, ima = spots["Denny Field"], spots["IMA (Intramural Activities Building)"]
-    assert denny["game_count"] == 1 and denny["emoji"] == "⚽" and "games" not in denny  # titles: on tap
+    assert denny["game_count"] == 1 and denny["emoji"] == "S" and "games" not in denny  # titles: on tap
     panel = client.get("/events/place-panel?place=Denny Field").get_json()
-    assert [g["title"] for g in panel["games"]] == ["⚽ Denny kickabout"] and panel["game_count"] == 1
+    assert [g["title"] for g in panel["games"]] == ["Denny kickabout"] and panel["game_count"] == 1
     assert client.get("/events/place-panel?place=Mars").status_code == 404
     assert ima["short"] == "IMA" and spots["Waterfront Activities Center (WAC)"]["short"] == "WAC"
     assert ima["new_url"] == "/events/new?location=IMA+Pool&sport=swimming"
@@ -8686,7 +8707,7 @@ def test_map_has_the_parks_near_campus_and_a_red_dot_for_many_sports(accounts, c
                  "University Playground (U District)", "Ravenna Park"):
         assert park in spots, park
     assert spots["IMA (Intramural Activities Building)"]["multi"] and spots["Denny Field"]["multi"]
-    assert not spots["UW Golf Driving Range"]["multi"] and spots["UW Golf Driving Range"]["emoji"] == "⛳"
+    assert not spots["UW Golf Driving Range"]["multi"] and spots["UW Golf Driving Range"]["emoji"] == "G"  # no emojis: the sport's letter
     assert spots["Montlake Playfield"]["new_url"] == "/events/new?location=Montlake+Playfield&sport=tennis"
     assert "more than one sport" in page
     form = client.post("/events/new", data=event_form(title="Montlake hit", sport="tennis",

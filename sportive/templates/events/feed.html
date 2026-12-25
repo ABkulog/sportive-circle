@@ -30,7 +30,7 @@
   <script type="application/json" id="play-spots">{{ spot_pins|tojson }}</script>
 </section>
 {# Under the map, outside it: "Tap to open the map" covers the map, never what its pins mean #}
-<p class="map-legend"><span><span class="legend-dot" aria-hidden="true"></span> more than one sport</span><span>⛳ 🎾 🏐 one sport</span><span>gold ring: games this week</span></p>
+<p class="map-legend"><span><span class="legend-dot" aria-hidden="true"></span> more than one sport</span><span>a letter: one sport</span><span>gold ring: games this week</span></p>
 {% endmacro %}
 {% block content %}
 {{ home_tabs('feed') }}
@@ -66,41 +66,24 @@
   <a class="btn btn-small" href="{{ url_for('events.create', sport=filters.sport or None) }}">＋ New game</a>
 </div>
 {% set active_filters = [filters.sport, filters.when, filters.location, filters.skill, filters.open]|select|list|length %}
-<form method="get" class="filter-bar" aria-label="Filter games">
-  <div class="segmented small" role="radiogroup" aria-label="Which sports">
-    <label><input type="radio" name="scope" value="interests" {% if filters.scope == 'interests' %}checked{% endif %} data-autosubmit><span>My sports</span></label>
-    <label><input type="radio" name="scope" value="all" {% if filters.scope == 'all' %}checked{% endif %} data-autosubmit><span>All sports</span></label>
-    <label><input type="radio" name="scope" value="full" {% if filters.scope == 'full' %}checked{% endif %} data-autosubmit><span>Full</span></label>
-  </div>
-  <details class="filter-more" {% if active_filters %}open{% endif %}>
-    <summary class="chip">{{ icon('sliders') }}Filters{% if active_filters %} · {{ active_filters }}{% endif %}</summary>
-    <div class="filter-row">
-      <select name="sport" aria-label="Sport" data-autosubmit>
-        <option value="">Any sport</option>
-        {% for key, label in SPORTS.items() %}<option value="{{ key }}" {% if filters.sport == key %}selected{% endif %}>{{ SPORT_EMOJI[key] }} {{ label }}</option>{% endfor %}
-      </select>
-      <select name="when" aria-label="When" data-autosubmit>
-        <option value="">Upcoming</option>
-        <option value="today" {% if filters.when == 'today' %}selected{% endif %}>Today</option>
-        <option value="week" {% if filters.when == 'week' %}selected{% endif %}>Next 7 days</option>
-        <option value="month" {% if filters.when == 'month' %}selected{% endif %}>Rest of {{ month_name }}</option>
-      </select>
-      <select name="location" aria-label="Location" data-autosubmit>
-        <option value="">Anywhere</option>
-        {% for loc in LOCATIONS %}<option {% if loc == 'Online' %}value="Online" {% endif %}{% if filters.location == loc %}selected{% endif %}>{{ 'Online (esports)' if loc == 'Online' else loc }}</option>{% endfor %}
-      </select>
-      <select name="open" aria-label="Open spots" data-autosubmit>
-        <option value="">Any open spots</option>
-        {% for n in OPEN_SPOT_CHOICES %}<option value="{{ n }}" {% if filters.open == n %}selected{% endif %}>{{ n }}+ open spots</option>{% endfor %}
-      </select>
-      <select name="skill" aria-label="Skill level" data-autosubmit>
-        <option value="">Any level</option>
-        {% for level in SKILL_LEVELS %}<option value="{{ level }}" {% if filters.skill == level %}selected{% endif %}>{{ level }}</option>{% endfor %}
-      </select>
-    </div>
-    <noscript><button class="btn">Apply</button></noscript>
-    {% if active_filters %}<a class="clear-filters" href="{{ url_for('events.feed', scope=filters.scope) }}">Clear filters</a>{% endif %}
-  </details>
+{# One row of chips, the same pattern as Home and Clubs: All · My sports · Sport ▾ · Today · This week.
+   Tap a chip to turn it on, tap it again to turn it off. (Place, open spots and skill links still work, unshown.) #}
+{% set mine_on = filters.scope == 'interests' and not filters.sport %}
+{% set all_on = filters.scope != 'interests' and not filters.sport %}
+<form method="get" class="feed-chips" aria-label="Filter games">
+  <a class="chip {% if all_on %}is-on{% endif %}" href="{{ url_for('events.feed', scope='all', when=filters.when or None) }}" {% if all_on %}aria-current="page"{% endif %}>All</a>
+  {% if my_sports %}<a class="chip {% if mine_on %}is-on{% endif %}" href="{{ url_for('events.feed', scope='interests', when=filters.when or None) }}" {% if mine_on %}aria-current="page"{% endif %}>My sports</a>{% endif %}
+  <input type="hidden" name="scope" value="all">
+  {% if filters.when %}<input type="hidden" name="when" value="{{ filters.when }}">{% endif %}
+  <select name="sport" class="chip {% if filters.sport %}is-on{% endif %}" aria-label="Sport" data-autosubmit>
+    <option value="">Sport ▾</option>
+    {% for key, label in SPORTS.items() %}<option value="{{ key }}" {% if filters.sport == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% for key, text in [('today', 'Today'), ('week', 'This week')] %}
+    {% set on = filters.when == key %}
+    <a class="chip {% if on %}is-on{% endif %}" href="{{ url_for('events.feed', scope=filters.scope, sport=filters.sport or None, when=None if on else key) }}" {% if on %}aria-current="true"{% endif %}>{{ text }}</a>
+  {% endfor %}
+  <noscript><button class="btn btn-small">Apply</button></noscript>
 </form>
 {% if filters.scope == 'interests' and my_sports %}
   {# "My sports" = the sports on your profile: say which ones are showing, and how to change them. #}
@@ -151,9 +134,9 @@
     <ol>
       {% for dawg in top_dawgs %}
         <li>
-          {# Ties share a place: 5, 5, 3 games is 🥇 🥇 🥉 #}
+          {# Ties share a place: 5, 5, 3 games is 1, 1, 3 #}
           {% set rank = (top_dawgs|selectattr('games', 'gt', dawg.games)|list|length) + 1 %}
-          <span class="rank" aria-hidden="true">{{ ['🥇', '🥈', '🥉'][rank - 1] if rank <= 3 else rank }}</span>
+          <span class="rank" aria-hidden="true">{{ rank }}</span>
           <a class="person" href="{{ url_for('profile.view', user_id=dawg.id) }}">{{ avatar(dawg.id, dawg.full_name, dawg.avatar_updated, 32) }}{{ dawg.full_name }}</a>
           <span class="muted">{{ dawg.games }} game{{ 's' if dawg.games != 1 }}</span>
         </li>
