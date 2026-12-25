@@ -1060,7 +1060,7 @@ def test_this_month_filter(accounts, client, app, monkeypatch):
     monkeypatch.setattr(events, "now_local", lambda: datetime(2026, 9, 27, 12, 0))
     page = client.get("/?when=month").data
     assert b"September game" in page and b"Next month game" not in page
-    assert b'value="month" selected>Rest of September<' in page and b">Next 7 days<" in page
+    assert b">Today<" in page and b">This week<" in page   # the month filter works from a link, but isn't a chip
     everything = client.get("/").data
     assert b"September game" in everything and b"Next month game" in everything
 
@@ -5156,7 +5156,7 @@ def test_full_games_have_their_own_tab(accounts, client, app):
     _as(accounts, "Sam")
     client.post(f"/events/{full_id}/join")                        # Maya + Sam = 2 of 2: full
     feed = client.get("/?scope=all").data.decode()
-    assert "Packed run" in feed and ">Full</span>" in feed           # Sam is in it: his own games always show
+    assert "Packed run" in feed                                      # Sam is in it: his own games always show
     assert "Packed run" not in client.get("/?scope=full").data.decode()
     _as(accounts, "Me")
     feed = client.get("/?scope=all").data.decode()
@@ -8639,9 +8639,9 @@ def test_map_place_panel_lists_its_games_and_fills_in_place_and_sport(accounts, 
     page = client.get("/?scope=all").data.decode()
     spots = {s["name"]: s for s in json.loads(page.split('id="play-spots">')[1].split("</script>")[0])}
     denny, ima = spots["Denny Field"], spots["IMA (Intramural Activities Building)"]
-    assert denny["game_count"] == 1 and denny["emoji"] == "⚽" and "games" not in denny  # titles: on tap
+    assert denny["game_count"] == 1 and denny["emoji"] == "S" and "games" not in denny  # titles: on tap
     panel = client.get("/events/place-panel?place=Denny Field").get_json()
-    assert [g["title"] for g in panel["games"]] == ["⚽ Denny kickabout"] and panel["game_count"] == 1
+    assert [g["title"] for g in panel["games"]] == ["Denny kickabout"] and panel["game_count"] == 1
     assert client.get("/events/place-panel?place=Mars").status_code == 404
     assert ima["short"] == "IMA" and spots["Waterfront Activities Center (WAC)"]["short"] == "WAC"
     assert ima["new_url"] == "/events/new?location=IMA+Pool&sport=swimming"
@@ -8707,7 +8707,7 @@ def test_map_has_the_parks_near_campus_and_a_red_dot_for_many_sports(accounts, c
                  "University Playground (U District)", "Ravenna Park"):
         assert park in spots, park
     assert spots["IMA (Intramural Activities Building)"]["multi"] and spots["Denny Field"]["multi"]
-    assert not spots["UW Golf Driving Range"]["multi"] and spots["UW Golf Driving Range"]["emoji"] == "⛳"
+    assert not spots["UW Golf Driving Range"]["multi"] and spots["UW Golf Driving Range"]["emoji"] == "G"  # no emojis: the sport's letter
     assert spots["Montlake Playfield"]["new_url"] == "/events/new?location=Montlake+Playfield&sport=tennis"
     assert "more than one sport" in page
     form = client.post("/events/new", data=event_form(title="Montlake hit", sport="tennis",

@@ -15,7 +15,7 @@ import secrets
 import threading
 from datetime import timedelta
 
-from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, url_for
 from werkzeug.datastructures import MultiDict
 
 from .auth import login_required, safe_next
