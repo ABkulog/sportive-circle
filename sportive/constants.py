@@ -481,3 +481,9 @@ PLACE_TIPS = {
     ("handball", IMA_COURTS): "Squash (4 international courts), racquetball and handball courts in the IMA.",
     ("fencing", RED_SQUARE): "Open plaza in the middle of campus. Bring your own gear and leave room for people walking.",
 }
+
+
+def sport_mark(key):
+    """The plain mark that stands in for a sport where an icon goes (map pins, club logos): its first letter.
+    The owner asked for no emojis, so SPORT_EMOJI is no longer shown anywhere."""
+    return SPORTS.get(key, "Other")[:1]

@@ -1946,6 +1946,27 @@ def test_club_quick_filters(accounts, client, app):
     assert "UW Spikeball Club" in everyone and "UW Competitive Spikeball" in everyone
     beginner = client.get("/clubs?easy=beginner&easy=free&easy=no_tryouts").data.decode()
     assert "UW Spikeball Club" in beginner and "UW Competitive Spikeball" not in beginner
+    # One row of chips: the only quick filter shown is "Beginner friendly", and "Show me" is gone
+    assert "Beginner friendly" in everyone and "No tryouts</span>" not in everyone and 'name="show"' not in everyone
+    only_beginners = client.get("/clubs?easy=beginner").data.decode()
+    assert "UW Spikeball Club" in only_beginners and "UW Competitive Spikeball" not in only_beginners
+
+
+def test_filters_are_one_row_of_chips_with_no_emojis(accounts, client, app):
+    accounts.signup(email="host@uw.edu", sports=("basketball",))
+    play = client.get("/").data.decode()
+    bar = play[play.index('aria-label="Filter games"'):]
+    bar = bar[:bar.index("</form>")]
+    for chip in (">All<", ">My sports<", "Sport ▾", ">Today<", ">This week<"):
+        assert chip in bar
+    for gone in ('name="location"', 'name="skill"', 'name="open"', "Filters", 'type="radio"'):
+        assert gone not in bar
+    assert "🏀" not in play and "🏀" not in client.get("/clubs").data.decode()
+    # "Today" toggles: on, then the same chip turns it off
+    today = client.get("/?scope=all&when=today").data.decode()
+    assert 'href="/?scope=all"' in today
+    # Old links with filters that are no longer shown still work
+    assert client.get("/?scope=all&skill=Casual&open=2").status_code == 200
 
 
 def test_clubs_featured_on_landing_and_home(accounts, client, app):
@@ -3103,7 +3124,7 @@ def test_clubs_for_you_first_then_a_to_z_and_adding_one_is_a_small_link(accounts
         get_db().execute("UPDATE clubs SET who_can_join = 'women' WHERE name = 'Beta Tennis Club'")
         get_db().commit()
     assert "Beta Tennis Club" not in client.get("/clubs?show=men").data.decode()
-    assert "Beta Tennis Club" not in client.get("/clubs").data.decode()     # remembered
+    assert "Beta Tennis Club" in client.get("/clubs").data.decode()         # not remembered: the control is gone
     assert "Beta Tennis Club" in client.get("/clubs?show=all").data.decode()
     order = [page.index(name) for name in ("For you", "Beta Tennis Club", "Zed Tennis Club", "All clubs, A–Z",
                                            "Alpha Rowing Club")]

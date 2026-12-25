@@ -35,7 +35,7 @@
     <label class="field"><span>Main sport</span>
       <select name="sport" required>
         <option value="">Choose a sport</option>
-        {% for key, label in SPORTS.items() %}<option value="{{ key }}" {% if form.get('sport') == key %}selected{% endif %}>{{ SPORT_EMOJI[key] }} {{ label }}</option>{% endfor %}
+        {% for key, label in SPORTS.items() %}<option value="{{ key }}" {% if form.get('sport') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>
     {{ choice('club_kind', kinds, "What kind of UW club is it?") }}

@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from flask import current_app, url_for
 
-from .constants import OPEN_TO_GENDERS, SPORT_EMOJI, SPORTS, STATED_GENDERS
+from .constants import OPEN_TO_GENDERS, SPORTS, STATED_GENDERS
 from .db import get_db
 from .links import public_url
 from .mail import compose, send_email
@@ -99,7 +99,7 @@ def announce_new_game(event):
     db.commit()
     if to_email:
         details = {"host": host, "title": title, "when": when, "via": via, "location": event["location"],
-                   "sport": SPORTS[event["sport"]], "emoji": SPORT_EMOJI.get(event["sport"], ""),
+                   "sport": SPORTS[event["sport"]], "emoji": "",
                    "url": public_url("events.detail", event_id=event["id"])}
         app = current_app._get_current_object()
         if app.testing:

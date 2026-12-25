@@ -14,7 +14,7 @@
   <div class="stack">
     {% for c in new %}
       <article class="card report-card">
-        <div class="report-head"><strong class="club-name">{{ SPORT_EMOJI[c.sport] }} {{ c.name }}</strong>
+        <div class="report-head"><strong class="club-name">{{ c.name }}</strong>
           <span class="muted">{{ SPORTS[c.sport] }}{% if c.who_can_join != 'everyone' %} · {{ c.who_can_join|capitalize }}{% endif %} · {{ sources[c.source] }}</span></div>
         {% if c.description %}<p class="clamp">{{ c.description }}</p>{% else %}<p class="muted">No description on UW's page.</p>{% endif %}
         <ul class="contact-list">

@@ -251,7 +251,7 @@
     <ul class="people">
       {% for e in events %}
         <li class="post-game-row">
-          <span>{{ SPORT_EMOJI[e.sport] }} <strong>{{ e.title }}</strong>{% if e.members_only %} <span class="badge">Members only</span>{% endif %}<br><small class="muted">{{ e.starts_at|when }} · {{ e.location }}</small></span>
+          <span><strong>{{ e.title }}</strong>{% if e.members_only %} <span class="badge">Members only</span>{% endif %}<br><small class="muted">{{ e.starts_at|when }} · {{ e.location }}</small></span>
           {% if g.user %}<a class="btn btn-small" href="{{ url_for('events.detail', event_id=e.id) }}">View</a>{% endif %}
         </li>
       {% else %}

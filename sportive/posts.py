@@ -17,7 +17,7 @@ from werkzeug.datastructures import MultiDict
 
 from .auth import login_required, safe_next
 from .clubs import MEMBER_ROLES, can_post_as, clubs_of, poster_clubs
-from .constants import LOCATIONS, OFF_CAMPUS, ONLINE, SPORT_EMOJI, SPORTS
+from .constants import LOCATIONS, OFF_CAMPUS, ONLINE, SPORTS, sport_mark
 from .db import get_db, user_sports
 from .events import (MEMBERS_ONLY_FOR_MEMBERS, NOT_BLOCKED, insert_event, posting_too_fast, query_events,
                      read_event_form)
@@ -369,7 +369,7 @@ def new_game_items(sports, before, limit):
         if at <= before:
             starts = from_db(e["starts_at"])
             items.append({"kind": "new_game", "at": at, "event": e,
-                          "line": f"{SPORT_EMOJI.get(e['sport'], '🏅')} New {SPORTS.get(e['sport'], '').lower()} game at "
+                          "line": f"New {SPORTS.get(e['sport'], '').lower()} game at "
                                   f"{place_phrase(e['location'])} {day_word(starts, now)}"})
     return items
 
@@ -709,7 +709,7 @@ def tag_search():
                      if row["avatar_updated"] else "", "initial": row["full_name"][:1].upper()} for row in people]
                    + [{"kind": "club", "id": row["id"], "name": row["name"],
                        "photo": url_for("clubs.logo", club_id=row["id"], v=row["logo_updated"]) if row["logo_updated"] else "",
-                       "initial": SPORT_EMOJI.get(row["sport"], "🏆")} for row in clubs])
+                       "initial": sport_mark(row["sport"])} for row in clubs])
 
 
 def _read_tags(form, body):

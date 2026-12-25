@@ -19,7 +19,7 @@ from flask import Blueprint, Response, abort, current_app, flash, g, redirect, r
 from werkzeug.datastructures import MultiDict
 
 from .auth import login_required, safe_next
-from .constants import LOCATIONS, SPORT_EMOJI, SPORTS
+from .constants import LOCATIONS, SPORTS
 from .db import get_db, user_sports
 from .links import public_url
 from .mail import compose, send_email
@@ -353,10 +353,9 @@ def directory():
     my_sports = user_sports(g.user["id"]) if g.get("user") else []
     fits = request.args.get("fits") == "1" and bool(my_sports)  # clubs for the sports on your profile
     easy = request.args.getlist("easy")  # quick filters: beginner / free / no_tryouts
-    # "Show me": men's and co-ed / women's and co-ed / all, set once and remembered (this browser)
-    if request.args.get("show") in SHOW_ME:
-        session["club_show"] = request.args["show"]
-    show = session.get("club_show", "all")
+    # "Show me" is no longer on the page (one row of chips only), so it no longer sticks in the session:
+    # an old link with ?show= still works for that one view.
+    show = request.args.get("show") if request.args.get("show") in SHOW_ME else "all"
     where, params = [], {"me": g.user["id"] if g.get("user") else 0}
     if show == "men":
         where.append("c.who_can_join IN ('everyone', 'men')")
@@ -884,7 +883,7 @@ def decide(club_id, user_id, decision):
             return redirect(url_for("clubs.view", club_id=club_id) + "#requests")
         made_it = "You made the team! " if row["role"] == "tryout" else ""
         _dm(me, user_id, f"{made_it}You're officially a member of {club['name']}. Welcome! "
-                         f"{SPORT_EMOJI[club['sport']]} {_club_link(club_id)}")
+                         f"{_club_link(club_id)}")
         flash("Confirmed. They're a member now.", "success")
     elif decision == "decline" and row["role"] in WAITING_ROLES:
         # They stay a follower, so they still see what the club is up to.

@@ -2112,3 +2112,12 @@ html, body { overflow-x: clip; }
 
 /* Delete chat sits at the right end of the chat's top row */
 .chat-header .chat-delete { margin-left: auto; }
+
+/* A chip that is a checkbox (Clubs: "Beginner friendly"): looks like the other chips, tap to turn on and off. */
+.chip-toggle { cursor: pointer; position: relative; }
+.chip-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.chip-toggle:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* No emojis (the owner's call): a sport's first letter stands in its circle, bold like an initial avatar. */
+.event-emoji, .club-emoji, .spot-emoji, .highlight-ring, .chat-game-emoji { font-weight: 700; color: var(--purple); }
+.event-emoji { font-size: 1.25rem; }

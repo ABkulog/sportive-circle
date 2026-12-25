@@ -12,7 +12,7 @@
   <div class="stack">
     {% for k in claims %}
       <article class="card report-card">
-        <div class="report-head"><strong class="club-name">{{ SPORT_EMOJI[k.sport] }} {{ k.club_name }}</strong></div>
+        <div class="report-head"><strong class="club-name">{{ k.club_name }}</strong></div>
         <p><strong>{{ k.full_name }}</strong> <span class="muted">({{ k.email }})</span>, {{ k.role }}</p>
         <p><strong>Look for:</strong> <code class="claim-code">{{ k.code }}</code>
           {% if k.proof %}<br><strong>They say it's in:</strong> {{ k.proof }}{% endif %}</p>
@@ -39,7 +39,7 @@
   {% for c in clubs %}
     <article class="card report-card">
       <div class="report-head">
-        <strong class="club-name">{{ SPORT_EMOJI[c.sport] }} {{ c.name }}</strong>
+        <strong class="club-name">{{ c.name }}</strong>
         <span class="muted">{{ kinds.get(c.club_kind, '?') }}</span>
       </div>
       {# Check it's real: the club's socials (at least one is required), and its UW page if it has one. #}

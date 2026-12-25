@@ -48,7 +48,7 @@
         {% for c in popular %}
           <li><a class="result" href="{{ url_for('clubs.view', club_id=c.id) }}">{{ club_logo(c, 40) }}
             <span><strong>{{ c.name }}{% if c.claimed %} {{ verified_badge() }}{% endif %}</strong>
-              <small class="muted">{{ SPORT_EMOJI[c.sport] }} {{ SPORTS[c.sport] }}</small></span></a></li>
+              <small class="muted">{{ SPORTS[c.sport] }}</small></span></a></li>
         {% endfor %}
       </ul>
     </section>

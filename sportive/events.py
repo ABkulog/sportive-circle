@@ -13,7 +13,7 @@ from .badges import sync_badges
 from .clubs import featured_clubs
 from .constants import (DEFAULT_MAX_HOURS, DEFAULT_PLAYERS, LOCATION_COORDS, OFF_CAMPUS, OPEN_TO_GENDERS, OPEN_TO_LABELS, OPEN_TO_PHRASE,
                         STATED_GENDERS, LOCATIONS, QUICK_DURATIONS, QUICK_START_OPTIONS,
-                        SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS)
+                        SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS, sport_mark)
 from .db import get_db, user_sports
 from .invites import (HELD, MAX_PARTY, count_wrong_password, held_spots, hold_minutes_left, hold_spots,
                       holds_for_others, invited_too_often, my_invite, now_param, pending_invites, requested_invites, team_counts, too_many_password_tries)
@@ -291,11 +291,11 @@ def game_pins(games, now=None):
             continue
         state, label = live_status(e, now)
         pin = pins.setdefault(key, {"name": name, "lat": coords[0], "lng": coords[1], "games": [],
-                                    "emoji": SPORT_EMOJI[e["sport"]], "state": state, "label": label})
+                                    "emoji": sport_mark(e["sport"]), "state": state, "label": label})
         if ["ended", "soon", "live"].index(state) > ["ended", "soon", "live"].index(pin["state"]):
-            pin.update(state=state, label=label, emoji=SPORT_EMOJI[e["sport"]])  # the liveliest game shows
+            pin.update(state=state, label=label, emoji=sport_mark(e["sport"]))  # the liveliest game shows
         if len(pin["games"]) < 6:
-            pin["games"].append({"title": f"{SPORT_EMOJI[e['sport']]} {event_title(e)}", "when": label,
+            pin["games"].append({"title": event_title(e), "when": label,
                                  "url": url_for("events.detail", event_id=e["id"])})
     return list(pins.values())
 
@@ -375,7 +375,7 @@ def spot_pins(now=None, only=None):
                                else f"{r['location'].split(' (')[0]}: {public_label(r['label'])}"),
                      "when": time_range(r["starts_at"], r["ends_at"])} for r in rows]
         here = [e for e in week if e["location"] in places and e["location"] != OFF_CAMPUS]
-        games = [{"title": f"{SPORT_EMOJI[e['sport']]} {event_title(e)}", "sport": e["sport"],
+        games = [{"title": event_title(e), "sport": e["sport"],
                   "when": fmt_when(e["starts_at"]), "url": url_for("events.detail", event_id=e["id"]),
                   "going": e["going_count"] + e["extra_players"], "max": e["max_players"]}
                  for e in here[:SPOT_WEEK_GAMES]]
@@ -389,7 +389,7 @@ def spot_pins(now=None, only=None):
                       "closed": hours is None, "bookings": bookings, "game_count": len(here),
                       **({"games": games} if only is not None else {}),
                       "multi": len({SPORT_EMOJI.get(key) for key in played}) >= MULTI_SPORT, "sports": len(played),
-                      "emoji": SPORT_EMOJI.get(sport, "📍"),
+                      "emoji": sport_mark(sport),
                       "new_url": url_for("events.create", location=place, sport=sport or None)})
     return spots
 
