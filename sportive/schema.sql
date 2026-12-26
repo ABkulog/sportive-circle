@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS events (
     open_to       TEXT NOT NULL DEFAULT 'everyone', -- everyone / women / men / nonbinary (constants.OPEN_TO; older games: women_nb)
     members_only  INTEGER NOT NULL DEFAULT 0,      -- a club event only its members can join
     cancelled     INTEGER NOT NULL DEFAULT 0,
+    series_id     INTEGER,                         -- a weekly game: its first week's id, on every week (NULL = one game)
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))  -- UTC: compare with SQLite's datetime('now', ...)
 );
 

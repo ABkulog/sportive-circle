@@ -144,3 +144,10 @@ Feature: Games
     Given "Maya" posts a ski trip to "Stevens Pass" and is driving with 2 free seats
     When "Jordan" joins Maya's trip and needs a ride
     Then "Jordan" sees "1 car seat open" on Maya's trip
+
+  @FR-EVT-27
+  Scenario: One tap joins every week of a weekly game
+    Given "Maya" hosts a basketball game every week for 5 weeks
+    When "Jordan" taps Join every week on Maya's game
+    Then they see "You're in for 5 weeks!"
+    And they see "Leave every week"

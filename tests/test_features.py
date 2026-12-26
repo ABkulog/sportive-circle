@@ -166,6 +166,17 @@ def hosts_game(world, host):
     host_game(world, host)
 
 
+@given(parsers.parse('"{host}" hosts a basketball game every week for {n:d} weeks'))
+def hosts_weekly(world, host, n):
+    host_game(world, host, repeat=str(n))
+
+
+@when(parsers.re(r'"(?P<name>[^"]+)" taps Join every week on (?P<host>\w+)\'s game'))
+def joins_every_week(world, name, host):
+    client = world.person(name).client
+    world.saw(client.post(f"/events/{world.games[host]}/weeks/join", follow_redirects=True), client)
+
+
 @given(parsers.parse('"{host}" hosts a tennis game for {n:d} players tomorrow'))
 def hosts_tennis(world, host, n):
     host_game(world, host, sport="tennis", location="IMA South Tennis Courts", players=str(n), title="Doubles")

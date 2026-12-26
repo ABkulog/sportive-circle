@@ -472,13 +472,13 @@ def insert_event(data, reserve=(), ride=("", 0)):
     cur = db.execute(
         """INSERT INTO events (host_id, title, sport, location, starts_at, ends_at, skill_level,
                                max_players, extra_players, note, is_quick, club_id, is_private, password, team_size,
-                               open_to, members_only, try_it, place_lat, place_lng, place_address)
+                               open_to, members_only, try_it, place_lat, place_lng, place_address, series_id)
            VALUES (:host_id, :title, :sport, :location, :starts_at, :ends_at, :skill_level,
                    :max_players, :extra_players, :note, :is_quick, :club_id, :is_private, :password, :team_size,
-                   :open_to, :members_only, :try_it, :place_lat, :place_lng, :place_address)""",
+                   :open_to, :members_only, :try_it, :place_lat, :place_lng, :place_address, :series_id)""",
         {"host_id": g.user["id"], "extra_players": 0, "is_quick": 0, "club_id": None, "is_private": 0,
          "password": "", "team_size": None, "open_to": "everyone", "members_only": 0, "try_it": 0,
-         "place_lat": None, "place_lng": None, "place_address": "", **data},
+         "place_lat": None, "place_lng": None, "place_address": "", "series_id": None, **data},
     )
     # The host is automatically going to their own event (on team 1 in a team vs team game).
     db.execute("INSERT INTO rsvps (event_id, user_id, created_at, team, remind_minutes, ride, ride_seats)"
@@ -933,8 +933,11 @@ def create():
                 if not (exists_in_seattle(starts) and exists_in_seattle(ends)):
                     skipped += 1  # that week's clock time doesn't exist (clocks jump ahead in March)
                     continue
-                insert_event(dict(data, starts_at=to_db(starts), ends_at=to_db(ends)), ride=ride)
+                insert_event(dict(data, starts_at=to_db(starts), ends_at=to_db(ends), series_id=event_id), ride=ride)
                 posted += 1
+            if posted > 1:  # the weeks know each other by the first one's id ("Join every week")
+                get_db().execute("UPDATE events SET series_id = id WHERE id = ?", (event_id,))
+                get_db().commit()
             announce_new_game(get_event(event_id))  # friends and the club's people (the first week only)
             if club is not None:
                 post_club_event(club, event_id, data, posted)
@@ -1423,6 +1426,7 @@ def detail(event_id):
                            manage=can_manage(event),
                            first_game=bool(first_game) and first_game["event_id"] == event_id,
                            my_reminder=my_rsvp["remind_minutes"] if my_rsvp else None, remind_choices=remind_choices(event["sport"]),
+                           join_weeks=weeks_to_join(event), my_weeks=weeks_im_in(event),
                            my_ride=my_rsvp if my_rsvp and event["sport"] in TRIP_SPORTS else None,
                            ended=from_db(event["ends_at"]) < now_local(),
                            share_url=public_url("events.detail", event_id=event_id),
@@ -1557,6 +1561,8 @@ def try_join(event, password=None, team=None):
 def join(event_id):
     event = get_event(event_id)
     joined, message = try_join(event, request.form.get("password"))
+    if joined and request.form.get("next") and weeks_to_join(get_event(event_id)):  # from a card: its page has the button
+        message = "You're in! It's a weekly game: open it to join every week."
     flash(message, "celebrate" if joined else ("info" if message == "You're already going." else "error"))
     if joined:
         clash = overlapping_event(event)
@@ -1567,6 +1573,69 @@ def join(event_id):
         return redirect(url_for("events.detail", event_id=event_id, _anchor="ride"))
     if request.form.get("next") and (joined or not event["is_private"]):  # joined from a feed card: stay there
         return redirect(safe_next(request.form["next"]))
+    return redirect(url_for("events.detail", event_id=event_id))
+
+
+def weeks_ahead(event):
+    """The weeks of a weekly game that aren't over (this one included). [] for a game that doesn't repeat."""
+    if event["series_id"] is None:
+        return []
+    return query_events(["e.series_id = :series", "e.cancelled = 0", "e.ends_at >= :now"],
+                        {"series": event["series_id"], "now": to_db(now_local())})
+
+
+def weeks_to_join(event):
+    """The weeks "Join every week" would put me in: the ones I'm not in yet that I may join and that have room.
+    A private game's other weeks open up once I'm in one of them, while they still have the same password."""
+    if event["team_size"] or (event["is_private"] and not event["i_am_going"]):
+        return []
+    return [week for week in weeks_ahead(event)
+            if not week["i_am_going"] and not week["team_size"] and spots_left(week) != 0
+            and (not week["is_private"] or (event["is_private"] and week["password"] == event["password"]))
+            and join_problem(week, week["password"]) is None]
+
+
+def weeks_im_in(event):
+    """The weeks "Leave every week" would take me out of (a host cancels instead)."""
+    return [week for week in weeks_ahead(event) if week["i_am_going"] and week["host_id"] != g.user["id"]]
+
+
+@bp.route("/events/<int:event_id>/weeks/join", methods=("POST",))
+@login_required
+def join_weeks(event_id):
+    """"Join every week": one tap joins every week that still has room. Each week is still its own game."""
+    joined, missed = [], 0
+    for week in weeks_to_join(get_event(event_id)):
+        if try_join(week, week["password"])[0]:
+            joined.append(week)
+        else:
+            missed += 1  # someone took its last spot just now
+    if not joined:
+        flash("There are no more weeks you can join.", "info")
+        return redirect(url_for("events.detail", event_id=event_id))
+    flash(f"You're in for {len(joined)} week{'s' if len(joined) != 1 else ''}! Can't make one? Leave just that week.",
+          "celebrate")
+    if missed:
+        flash(f"{missed} week{'s' if missed != 1 else ''} just filled up.", "info")
+    clashes = [(week, clash) for week in joined if (clash := overlapping_event(week))]
+    if clashes:
+        week, clash = clashes[0]
+        more = f" ({len(clashes) - 1} more week{'s' if len(clashes) != 2 else ''} overlap too)" if len(clashes) > 1 else ""
+        flash(f"Heads up: {fmt_when(week['starts_at'])} overlaps with “{event_title(clash)}”, "
+              f"which you're also going to{more}.", "info")
+    return redirect(url_for("events.detail", event_id=event_id))
+
+
+@bp.route("/events/<int:event_id>/weeks/leave", methods=("POST",))
+@login_required
+def leave_weeks(event_id):
+    """"Leave every week": out of every week that isn't over. Weeks already played stay in your history."""
+    weeks = weeks_im_in(get_event(event_id))
+    db = get_db()
+    db.executemany("DELETE FROM rsvps WHERE event_id = ? AND user_id = ?", [(week["id"], g.user["id"]) for week in weeks])
+    db.commit()
+    flash(f"You left {len(weeks)} week{'s' if len(weeks) != 1 else ''}." if weeks else "You weren't going to this game.",
+          "info")
     return redirect(url_for("events.detail", event_id=event_id))
 
 

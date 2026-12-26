@@ -3975,6 +3975,7 @@ def test_two_workers_starting_at_once_dont_crash_adding_columns(tmp_path):
         path = str(tmp_path / f"t{attempt}.db")
         create_app({"TESTING": True, "DATABASE": path, "SECRET_KEY": "x" * 40})
         db = sqlite3.connect(path)
+        db.execute("DROP INDEX idx_events_series")                               # (its column can't be dropped with it)
         for table, column, _ in ADDED_COLUMNS[-4:]:                              # an older database
             db.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
         db.commit()
