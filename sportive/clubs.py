@@ -713,6 +713,7 @@ def edit(club_id):
         flash(error, "error")
     else:
         form = MultiDict({key: club[key] for key in FIELDS})
+        form["member_estimate"] = club["member_estimate"] or ""  # a club just claimed: nobody said yet
         if not can_see_club_phone(club):
             form["contact_phone"] = ""
         form.setlist("competes", ["1"] if club["competes"] else [])
@@ -1198,7 +1199,8 @@ def pending_club_count():
     if not is_admin():
         return 0
     return get_db().execute("SELECT (SELECT COUNT(*) FROM clubs WHERE status = 'pending')"
-                            " + (SELECT COUNT(*) FROM club_claims WHERE status = 'pending')").fetchone()[0]
+                            " + (SELECT COUNT(*) FROM club_claims k JOIN users u ON u.id = k.user_id"
+                            "    WHERE k.status = 'pending' AND k.email_code = '' AND u.suspended = 0)").fetchone()[0]
 
 
 def public_url_for(path):
@@ -1247,6 +1249,10 @@ def _notify_officers(club, subject, heading, lines, button, notice):
 # ---------------------------------------------------- claiming a listed club
 
 CLAIM_CODE_TRIES = 5
+# Codes emailed to a club's own address in a day: from one person, and from everyone together. Without a limit anyone
+# could fill a real club's inbox, or keep asking for new codes to get 5 more guesses each time.
+CLAIM_EMAILS_PER_PERSON, CLAIM_EMAILS_PER_CLUB = 3, 6
+CLAIM_EMAIL_WAIT = timedelta(minutes=1)  # a double tap doesn't send a second code (which would undo the first)
 
 
 def claim_code(club_id, user_id):
@@ -1279,12 +1285,31 @@ def claim(club_id):
         return back
     if how == "email" and not club["club_email"]:
         how = "post"
+    db, me, now = get_db(), g.user["id"], now_local()
+    if how == "email":
+        db.commit()
+        db.execute("BEGIN IMMEDIATE")  # count the codes sent and save this one in one go
+    before = db.execute("SELECT * FROM club_claims WHERE club_id = ? AND user_id = ?", (club_id, me)).fetchone()
+    if how == "email":
+        day_ago = to_db(now - timedelta(days=1))
+        if before and before["status"] == "pending" and before["email_code"] and before["email_sent_at"] \
+                and before["email_tries"] < CLAIM_CODE_TRIES and from_db(before["email_sent_at"]) > now - CLAIM_EMAIL_WAIT:
+            db.rollback()
+            flash("We just emailed a code to the club. Give it a minute to arrive.", "info")
+            return back
+        mine = before["email_sends"] if before and (before["email_sent_at"] or "") > day_ago else 0
+        everyones = db.execute("SELECT COALESCE(SUM(email_sends), 0) FROM club_claims WHERE club_id = ?"
+                               " AND email_sent_at > ?", (club_id, day_ago)).fetchone()[0]
+        if mine >= CLAIM_EMAILS_PER_PERSON or everyones >= CLAIM_EMAILS_PER_CLUB:
+            db.rollback()
+            flash("The club's email got enough codes for today. Try again tomorrow, or use Instagram or Discord "
+                  "instead.", "error")
+            return back
     if how == "post" and not proof:
         flash(f"Post your code {claim_code(club_id, g.user['id'])} on the club's Instagram or Discord first, "
               "then say where you posted it.", "error")
         return back
     email_code = f"{secrets.randbelow(10 ** 6):06d}" if how == "email" else ""
-    db = get_db()
     db.execute("""INSERT INTO club_claims (club_id, user_id, role, proof, created_at, email_code, email_tries)
                   VALUES (?, ?, ?, ?, ?, ?, 0)
                   ON CONFLICT(club_id, user_id) DO UPDATE SET role = excluded.role, proof = excluded.proof,
@@ -1292,6 +1317,9 @@ def claim(club_id):
                       email_tries = 0""",
                (club_id, g.user["id"], role, proof if how == "post" else "Checking by the club's email",
                 to_db(now_local()), email_code))
+    if how == "email":
+        db.execute("UPDATE club_claims SET email_sends = ?, email_sent_at = ? WHERE club_id = ? AND user_id = ?",
+                   (mine + 1, to_db(now), club_id, me))
     db.commit()
     if how == "email":
         subject = f"{email_code} is the code to run {club['name']} on Sportive Circle"
@@ -1305,6 +1333,14 @@ def claim(club_id):
             send_email(club["club_email"], subject, body, html=html)
         except Exception:
             log.exception("Couldn't email a claim code for club %s", club_id)
+            # No code went out, so the page mustn't ask for one: their claim goes back to how it was.
+            if before is None:
+                db.execute("DELETE FROM club_claims WHERE club_id = ? AND user_id = ? AND email_code = ?",
+                           (club_id, me, email_code))
+            else:
+                db.execute(f"""UPDATE club_claims SET {', '.join(f'{key} = :{key}' for key in before.keys())}
+                               WHERE id = :id AND email_code = :sent""", {**dict(before), "sent": email_code})
+            db.commit()
             flash("We couldn't send the email. Try again, or use Instagram or Discord instead.", "error")
             return back
         flash(f"We emailed a code to {masked_email(club['club_email'])}, the club's address. Ask whoever reads it "
@@ -1325,43 +1361,58 @@ def claim_with_code(club_id):
                      " AND email_code != ''", (club_id, g.user["id"])).fetchone()
     if row is None or club["claimed"]:
         abort(404)
-    typed = "".join(ch for ch in request.form.get("code", "") if ch.isdigit())
-    if row["email_tries"] >= CLAIM_CODE_TRIES:
+    typed = "".join(ch for ch in request.form.get("code", "") if ch in "0123456789")
+    if not typed:
+        flash("Type the 6-digit code from the club's email.", "error")  # not a wrong guess
+    # Use up a try in one statement: guesses sent at the same moment can't all slip past the limit.
+    elif not db.execute("UPDATE club_claims SET email_tries = email_tries + 1 WHERE id = ? AND email_code = ?"
+                        " AND email_tries < ?", (row["id"], row["email_code"], CLAIM_CODE_TRIES)).rowcount:
+        db.rollback()
         flash("Too many wrong codes. Send a new one, or use Instagram or Discord instead.", "error")
     elif secrets.compare_digest(typed, row["email_code"]):
-        approve_claim(row, club)
+        if not approve_claim(row, club):
+            flash(SOMEONE_ELSE_RUNS_IT.format(club["name"]), "info")
+            return redirect(url_for("clubs.view", club_id=club_id))
         flash(f"You run {club['name']} on Sportive Circle now! It has the verified badge.", "celebrate")
         return redirect(url_for("clubs.view", club_id=club_id))
     else:
-        db.execute("UPDATE club_claims SET email_tries = email_tries + 1 WHERE id = ?", (row["id"],))
         db.commit()
         flash("That code isn't right. Check the club's email and try again.", "error")
     return redirect(url_for("clubs.view", club_id=club_id, claim=1) + "#join")
 
 
 def my_claim(club_id):
-    """This person's request to run the club: {status, by_email}, or None."""
+    """This person's request to run the club: {status, by_email, role}, or None."""
     if g.get("user") is None:
         return None
-    row = get_db().execute("SELECT status, email_code FROM club_claims WHERE club_id = ? AND user_id = ?",
+    row = get_db().execute("SELECT status, email_code, role FROM club_claims WHERE club_id = ? AND user_id = ?",
                            (club_id, g.user["id"])).fetchone()
-    return {"status": row["status"], "by_email": bool(row["email_code"])} if row else None
+    return {"status": row["status"], "by_email": bool(row["email_code"]),
+            "role": row["role"]} if row else None
+
+
+SOMEONE_ELSE_RUNS_IT = "Another officer now runs {} on Sportive Circle. Ask them to add you in Manage officers."
 
 
 def approve_claim(claim_row, club):
-    """They own the club now (officer, can post as it) and it gets the verified badge; other claims are closed."""
+    """They own the club now (officer, can post as it) and it gets the verified badge; other claims are closed.
+    False if someone else's claim went through first (two codes typed at the same moment)."""
     from .notifications import notify  # imported here: notifications.py is loaded after this module
     db, link = get_db(), url_for("clubs.view", club_id=club["id"])
-    db.execute("UPDATE clubs SET claimed = 1, created_by = ? WHERE id = ? AND claimed = 0",
-               (claim_row["user_id"], club["id"]))
+    # The role they gave is filled in on Edit club, so they aren't asked twice.
+    if not db.execute("""UPDATE clubs SET claimed = 1, created_by = ?,
+                             officer_role = CASE WHEN officer_role = '' THEN ? ELSE officer_role END
+                         WHERE id = ? AND claimed = 0""",
+                      (claim_row["user_id"], claim_row["role"][:40], club["id"])).rowcount:
+        db.rollback()
+        return False
     db.execute("""INSERT INTO club_members (club_id, user_id, role, joined_at, can_post) VALUES (?, ?, 'officer', ?, 1)
                   ON CONFLICT(club_id, user_id) DO UPDATE SET role = 'officer', can_post = 1""",
                (club["id"], claim_row["user_id"], to_db(now_local())))
     db.execute("UPDATE club_claims SET status = 'approved' WHERE id = ?", (claim_row["id"],))
     for other in db.execute("SELECT user_id FROM club_claims WHERE club_id = ? AND status = 'pending' AND id != ?",
                             (club["id"], claim_row["id"])).fetchall():
-        notify(other["user_id"], "club_review", f"Another officer now runs {club['name']} on Sportive Circle. "
-               "Ask them to add you in Manage officers.", link)
+        notify(other["user_id"], "club_review", SOMEONE_ELSE_RUNS_IT.format(club["name"]), link)
     db.execute("UPDATE club_claims SET status = 'denied' WHERE club_id = ? AND status = 'pending'", (club["id"],))
     notify(claim_row["user_id"], "club_review",
            f"You run {club['name']} on Sportive Circle now! It has the verified badge, and you can post as the club.",
@@ -1371,6 +1422,7 @@ def approve_claim(claim_row, club):
         db.execute("INSERT INTO club_posts (club_id, author_id, body, created_at) VALUES (?, NULL, ?, ?)",
                    (club["id"], f"✅ {club['name']} just claimed their page.", to_db(now_local())))
     db.commit()
+    return True
 
 
 @bp.route("/admin/claims/<int:claim_id>/<decision>", methods=("POST",))
@@ -1394,11 +1446,14 @@ def review_claim(claim_id, decision):
     if decision == "deny":
         db.execute("UPDATE club_claims SET status = 'denied' WHERE id = ?", (claim_id,))
         notify(claim_row["user_id"], "club_review",
-               f"We couldn't confirm you're an officer of {club['name']}. Reply with more proof and try again.", link)
+               f"We couldn't confirm you're an officer of {club['name']}. Put your code where we can see it, "
+               "then claim it again.", link)
         db.commit()
         flash(f"Denied the claim on {club['name']}.", "info")
         return back
-    approve_claim(claim_row, club)
+    if not approve_claim(claim_row, club):
+        flash("That claim was already decided.", "info")
+        return back
     flash(f"{claim_row['role']} is now running {club['name']}. It's verified.", "success")
     return back
 

@@ -33,3 +33,12 @@ Feature: Clubs
     And "Jordan" is a Husky
     When "Jordan" messages "Riley" "When is practice?"
     Then "Riley" has a message saying "When is practice?"
+
+  @FR-CLUB-9 @NFR-PRIV-8
+  Scenario: A members-only event's page doesn't tell outsiders when it is
+    Given "Riley" runs the approved club "UW Spikeball Club"
+    And "Riley" posts a members-only event for "UW Spikeball Club"
+    And "Jordan" is a Husky
+    When "Jordan" opens the club event
+    Then they see "Members see the time"
+    And they don't see "Secret practice"

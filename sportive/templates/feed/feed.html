@@ -69,7 +69,9 @@
       <label class="toggle members-only"><input type="checkbox" name="members_only" value="1"><span>Members only</span></label>
     {% endif %}
     <div class="composer-row">
-      {% set pick = sport or (post_event.sport if post_event else '') %}
+      {# Posting as a club: its sport is filled in (they can pick another) #}
+      {% set club_sport = post_as|selectattr('id', 'equalto', as_club)|map(attribute='sport')|first if as_club else '' %}
+      {% set pick = sport or (post_event.sport if post_event else '') or club_sport or '' %}
       <select name="sport" aria-label="Sport tag" aria-describedby="sport-hint" required data-sport-pick>
         <option value="">Tag a sport</option>
         {% if my_sports %}<optgroup label="Your sports">{% for key in my_sports %}<option value="{{ key }}" {% if key == (pick or (my_sports[0] if my_sports|length == 1 else '')) %}selected{% endif %}>{{ SPORTS[key] }}</option>{% endfor %}</optgroup>{% endif %}

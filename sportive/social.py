@@ -293,6 +293,10 @@ def shared_game(row):
     """The game card on a message sent with "Send to friends" (None for ordinary messages)."""
     if "game_title" not in row.keys() or row["game_title"] is None:
         return None
+    if row["game_closed"]:  # became members-only after it was sent, and I'm not in the club: not its time either
+        return {"title": "A club members' event", "when": "Members only", "where": "Place shown in the game",
+                "emoji": sport_mark(row["game_sport"]), "cancelled": bool(row["game_cancelled"]),
+                "url": url_for("events.detail", event_id=row["event_id"])}
     return {"title": row["game_title"], "when": fmt_when(row["game_starts"]), "where": row["game_location"] or "Place shown in the game",
             "emoji": sport_mark(row["game_sport"]), "cancelled": bool(row["game_cancelled"]),
             "url": url_for("events.detail", event_id=row["event_id"])}
@@ -583,11 +587,15 @@ def _thread_rows(me, other, after=0):
                SELECT m.*, u.full_name, u.avatar_updated, ge.title AS game_title, ge.sport AS game_sport,
                       ge.starts_at AS game_starts, ge.cancelled AS game_cancelled,
                       -- the card is in a chat: a game that's since become private or members-only keeps its place inside
-                      CASE WHEN ge.is_private = 0 AND ge.members_only = 0 THEN ge.location END AS game_location
+                      CASE WHEN ge.is_private = 0 AND ge.members_only = 0 THEN ge.location END AS game_location,
+                      (ge.members_only = 1 AND ge.host_id != ?
+                       AND NOT EXISTS (SELECT 1 FROM rsvps gr WHERE gr.event_id = ge.id AND gr.user_id = ?)
+                       AND NOT EXISTS (SELECT 1 FROM club_members gm WHERE gm.club_id = ge.club_id AND gm.user_id = ?
+                                       AND gm.role IN ('member', 'officer'))) AS game_closed
                FROM direct_messages m JOIN users u ON u.id = m.sender_id
                LEFT JOIN events ge ON ge.id = m.event_id
                WHERE m.id > ? AND ((m.sender_id = ? AND m.recipient_id = ?) OR (m.sender_id = ? AND m.recipient_id = ?))
-               ORDER BY m.id DESC LIMIT {MAX_SHOWN_MESSAGES}) ORDER BY id""", (after, me, other, other, me)).fetchall()
+               ORDER BY m.id DESC LIMIT {MAX_SHOWN_MESSAGES}) ORDER BY id""", (me, me, me, after, me, other, other, me)).fetchall()
 
 
 def _mark_read(me, other):

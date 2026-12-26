@@ -25,6 +25,7 @@ from .sms import text_user
 from .reminders import default_reminder, remind_choices
 from .notifications import mark_seen, notify
 from .mail import compose, send_email
+from .moderation import is_admin
 from .social import friends_of, is_blocked_between
 from .spirit import TOP_DAWGS_SHOW_FROM, top_dawgs
 from .textutil import is_number, multi_line, one_line, same_secret
@@ -930,8 +931,9 @@ def create():
             announce_new_game(get_event(event_id))  # friends and the club's people (the first week only)
             if club is not None:
                 post_club_event(club, event_id, data, posted)
-                flash(f"Posted {posted} weekly events. Your followers see it in Club updates." if posted > 1 else
-                      "Posted! Your followers see it in Club updates.", "celebrate")
+                seen_by = ("Only your members see when and where." if data["members_only"]
+                           else "Your followers see it in Club updates.")
+                flash(f"Posted {posted} weekly events. {seen_by}" if posted > 1 else f"Posted! {seen_by}", "celebrate")
                 if skipped:
                     flash("One week was skipped: clocks jump ahead that night, so that time doesn't exist.", "info")
             else:
@@ -1009,6 +1011,17 @@ def update_club_post(event, data):
         db.execute("UPDATE club_posts SET body = ? WHERE id = ?", (club_event_text(data, post["weeks"]), post["id"]))
 
 
+def other_open_weeks(event):
+    """How many other upcoming weeks of the same weekly club event anyone can still see (`event` as it was before
+    the edit): same club, name and clock time, whole weeks apart."""
+    return get_db().execute(
+        """SELECT COUNT(*) FROM events WHERE club_id = ? AND id != ? AND title = ? AND cancelled = 0
+             AND members_only = 0 AND is_private = 0 AND ends_at >= ? AND SUBSTR(starts_at, 12) = SUBSTR(?, 12)
+             AND CAST(ROUND(julianday(SUBSTR(starts_at, 1, 10)) - julianday(SUBSTR(?, 1, 10))) AS INTEGER) % 7 = 0""",
+        (event["club_id"], event["id"], event["title"], to_db(now_local()), event["starts_at"],
+         event["starts_at"])).fetchone()[0]
+
+
 def mark_club_post_canceled(event_id):
     """A canceled club event: its post (if it's about this one event) says so, instead of still advertising it."""
     get_db().execute("UPDATE club_posts SET body = 'Canceled: ' || body WHERE event_id = ? AND weeks = 1"
@@ -1018,8 +1031,7 @@ def mark_club_post_canceled(event_id):
 def club_event_text(data, repeat):
     """What a club's updates say about a new event (no when or where for members-only and private ones)."""
     if data.get("members_only"):  # updates are public: members see when and where on the Events tab
-        return (f"New members-only events: every {from_db(data['starts_at']).strftime('%A')} for {repeat} weeks."
-                if repeat > 1 else "New members-only event.") + " Members: see the Events tab."
+        return ("New members-only events." if repeat > 1 else "New members-only event.") + " Members: see the Events tab."
     if data.get("is_private"):  # private: only invited people and password holders get the details
         return ("New private events." if repeat > 1 else "New private event.") + " Invited people: see your invites."
     when = fmt_when(data["starts_at"])
@@ -1105,6 +1117,11 @@ def edit(event_id):
                    "Saved. Everyone going got a heads-up." if told else "Saved.")
                   + (f" {left_out} who aren't members are off the game now and were told." if left_out else ""),
                   "success")
+            still_open = other_open_weeks(event) if data["members_only"] and not event["members_only"] else 0
+            if still_open:  # each week is its own event: don't let an officer think the whole practice is hidden
+                flash(f"Only this week changed. {still_open} other week{'s' if still_open != 1 else ''} of "
+                      f"{event['title']} {'are' if still_open != 1 else 'is'} still open to everyone: change "
+                      f"{'them' if still_open != 1 else 'it'} too to hide {'them' if still_open != 1 else 'it'}.", "info")
             return redirect(url_for("events.detail", event_id=event_id))
         form_error(error)
     else:
@@ -1390,6 +1407,11 @@ def detail(event_id):
     event = get_event(event_id)
     me = g.user["id"]
     inside = can_see_inside(event)
+    # A members-only event's name (often "Volleyball at the IMA") and time are the club's business, like its place:
+    # outsiders who open its link see whose event it is and how to join the club (NFR-PRIV-8).
+    when_hidden = bool(event["members_only"]) and not inside and not is_admin()
+    if when_hidden:
+        event = {**dict(event), "title": f"{event['club_name'] or 'A club'} members' event", "is_quick": 0}
     attendees = get_db().execute(
         """SELECT u.id, u.full_name, u.grad_year, u.avatar_updated, r.team, r.ride, r.ride_seats
            FROM rsvps r JOIN users u ON u.id = r.user_id
@@ -1408,7 +1430,7 @@ def detail(event_id):
     # The "put it on your home screen" card: only on the first game they ever joined (Home has it too).
     first_game = get_db().execute("SELECT event_id FROM rsvps WHERE user_id = ? ORDER BY created_at, event_id LIMIT 1",
                                   (me,)).fetchone()
-    return render_template("events/detail.html", event=event, attendees=attendees, inside=inside,
+    return render_template("events/detail.html", event=event, attendees=attendees, inside=inside, when_hidden=when_hidden,
                            manage=can_manage(event),
                            first_game=bool(first_game) and first_game["event_id"] == event_id,
                            my_reminder=my_rsvp["remind_minutes"] if my_rsvp else None, remind_choices=remind_choices(event["sport"]),

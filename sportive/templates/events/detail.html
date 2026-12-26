@@ -41,8 +41,9 @@
 
   <dl class="facts">
     <div><dt>When</dt><dd>
+      {% if when_hidden %}<span class="muted">Members see the time</span>{% else %}
       {{ event.starts_at|when }} – {% if same_day(event.starts_at, event.ends_at) %}{{ event.ends_at|clock }}{% else %}{{ event.ends_at|when }}{% endif %}
-      {% if not ended and not event.cancelled %}<span class="rel">({{ event.starts_at|relative }})</span>{% endif %}
+      {% if not ended and not event.cancelled %}<span class="rel">({{ event.starts_at|relative }})</span>{% endif %}{% endif %}
     </dd></div>
     <div><dt>Where</dt><dd>{% if place_hidden %}<span class="muted">{{ "Place shown once you're in" if event.is_private else "Members see the place" }}</span>{% else %}{{ event.location }}
       {% set tip = place_tip(event.sport, event.location) %}{% if tip %}<small class="muted place-tip">{{ tip }}</small>{% endif %}{% endif %}</dd></div>

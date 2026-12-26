@@ -49,6 +49,8 @@ ADDED_COLUMNS = [
     ("club_posts", "ends_at", "TEXT"),  # unused now
     ("club_claims", "email_code", "TEXT NOT NULL DEFAULT ''"),  # the code emailed to the club's own address
     ("club_claims", "email_tries", "INTEGER NOT NULL DEFAULT 0"),
+    ("club_claims", "email_sends", "INTEGER NOT NULL DEFAULT 0"),  # codes emailed to the club for this claim today
+    ("club_claims", "email_sent_at", "TEXT"),
     ("clubs", "slug", "TEXT"),  # the club's short link: sportivecircle.com/hrc (clubs.short_link)
     ("post_videos", "muted", "INTEGER NOT NULL DEFAULT 0"),  # the poster turned its sound off (🔇 in the ＋ sheet)
     # Officers the owner lets post as the club (the owner always can). Officers from before this kept posting.
@@ -165,6 +167,11 @@ def init_db():
     if db.execute("PRAGMA user_version").fetchone()[0] < 4:  # version 4 = no "🆕 X just joined" posts: every UW
         db.execute("DELETE FROM club_posts WHERE body LIKE '🆕 %'")  # club is listed now, so they mean nothing
         db.execute("PRAGMA user_version = 4")
+    if db.execute("PRAGMA user_version").fetchone()[0] < 5:  # version 5 = public posts don't name a members-only
+        # practice's weekday ("New members-only events: every Tuesday for 8 weeks.")
+        db.execute("""UPDATE club_posts SET body = 'New members-only events. Members: see the Events tab.'
+                      WHERE event_id IS NOT NULL AND body LIKE 'New members-only events: every %'""")
+        db.execute("PRAGMA user_version = 5")
     db.commit()
 
 
