@@ -426,7 +426,6 @@ def view(post_id):
     event = _events_by_id([post["event_id"]]).get(post["event_id"]) if post["event_id"] else None
     replies = get_db().execute(
         f"""SELECT r.*, ru.full_name, ru.avatar_updated, rc.name AS club_name, rc.logo_updated AS club_logo,
-                   rc.sport AS club_sport,
                    EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = r.club_id AND m.user_id = :me
                                                          AND m.role = 'officer') AS i_run_its_club
             FROM post_replies r JOIN users ru ON ru.id = r.author_id LEFT JOIN clubs rc ON rc.id = r.club_id

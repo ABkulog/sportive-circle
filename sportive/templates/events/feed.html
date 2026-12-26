@@ -36,7 +36,6 @@
 {{ home_tabs('feed') }}
 <h1 class="visually-hidden">Find a game</h1>
 
-{{ install_tip() }}
 {% if texts_card %}
   {# One-time "what's new" for people who joined before texts: add a number right here. #}
   {% from "_macros.html" import phone_field %}
@@ -98,6 +97,10 @@
   <p class="muted"><a href="{{ url_for('profile.edit_sports') }}">Pick your sports</a> to see games for you.</p>
 {% endif %}
 
+{% if nothing_in_mine and events %}
+  <p class="scope-hint muted">No games in your sports yet, so here's everything.</p>
+{% endif %}
+
 <div class="stack">
   {% for e in events %}
     {{ event_card(e) }}
@@ -122,6 +125,14 @@
 {% elif capped %}
   <p class="show-more muted">There are even more games. Pick a sport or a day above to see the rest.</p>
 {% endif %}
+{% if filters.scope != 'full' %}
+  {# The reason to come back: a game with the same people every week #}
+  <a class="card weekly-card" href="{{ url_for('events.create', weekly=1, sport=filters.sport or None) }}">
+    <span><strong>Start a weekly game</strong>
+      <small class="muted">Same day, same place, every week</small></span>
+    <span aria-hidden="true">›</span></a>
+{% endif %}
+{{ install_tip() }}{# after the games: they're what someone new came for #}
 </section>
 
 

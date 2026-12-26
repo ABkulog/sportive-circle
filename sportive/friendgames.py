@@ -4,6 +4,8 @@ Everyone who'd see the game gets a notice in their bell, and an email with a but
 join), unless they turned that email off in Settings. Never for private games; members-only club events only go
 to members; nobody blocked (either way), suspended, already in it, or outside who the game is open to. At most
 EMAILS_PER_DAY of these emails per person a day, so a busy friend list can't flood an inbox.
+
+Students who picked the sport hear about pickup games too, even with no friends here yet: at most one a day.
 """
 import logging
 import threading
@@ -49,6 +51,29 @@ def audience(event):
     return [r for r in rows if not (groups and r["gender"] in STATED_GENDERS and r["gender"] not in groups)]
 
 
+def sport_audience(event, told):
+    """Students who picked this game's sport and don't hear about it already (`told`: friends and club people).
+    Pickup games anyone can join only, and at most one of these a day per person, whoever hosts."""
+    if event["is_private"] or event["club_id"] or event["team_size"]:
+        return []
+    rows = get_db().execute(
+        """SELECT u.id, u.full_name, u.email, u.gender, u.email_sport_games AS wants_email FROM users u
+           WHERE u.id IN (SELECT user_id FROM user_sports WHERE sport = :sport)
+             AND u.id != :host AND u.verified = 1 AND u.suspended = 0
+             AND u.id NOT IN (SELECT user_id FROM rsvps WHERE event_id = :event)
+             AND u.id NOT IN (SELECT guest_id FROM invites WHERE event_id = :event AND status IN ('pending', 'requested'))
+             AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = :host)
+             AND u.id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = :host)
+             AND u.id NOT IN (SELECT user_id FROM notices WHERE kind = 'sport_games' AND created_at >= :since)
+             -- (joining a game clears its notice, so the emails sent today count too)
+             AND u.id NOT IN (SELECT user_id FROM game_alerts WHERE sent_at >= :since)""",
+        {"sport": event["sport"], "host": event["host_id"], "event": event["id"],
+         "since": to_db(now_local() - timedelta(days=1))}).fetchall()
+    groups = OPEN_TO_GENDERS.get(event["open_to"])
+    return [r for r in rows if r["id"] not in told
+            and not (groups and r["gender"] in STATED_GENDERS and r["gender"] not in groups)]
+
+
 def announcement_text(event):
     """What a "posted a game" notice says (also rewritten when the game's time, place or title changes)."""
     from .events import event_title  # events.py imports this module
@@ -73,7 +98,9 @@ def announce_new_game(event):
     db = get_db()
     db.commit()
     db.execute("BEGIN IMMEDIATE")  # who to tell and the notices in one go: a block at the same moment is seen
-    people = audience(event)
+    friends = audience(event)
+    people = [(person, "friend_games") for person in friends]
+    people += [(person, "sport_games") for person in sport_audience(event, {person["id"] for person in friends})]
     if not people:
         db.commit()
         return 0
@@ -83,19 +110,19 @@ def announce_new_game(event):
     link = url_for("events.detail", event_id=event["id"])
     since = to_db(now_local() - timedelta(days=1))
     to_email = []
-    for person in people:
+    for person, kind in people:
         if db.execute("""SELECT COUNT(*) FROM notices WHERE user_id = ? AND created_at >= ? AND key IN
                          (SELECT 'friend_game:' || id FROM events WHERE host_id = ?)""",
                       (person["id"], since, event["host_id"])).fetchone()[0] >= NOTICES_PER_HOST_PER_DAY:
             continue  # enough from this host today: one person can't fill a friend's bell
-        notify(person["id"], "friend_games", f"{host} posted {title}{via} ({when}). Want in?", link,
+        notify(person["id"], kind, f"{host} posted {title}{via} ({when}). Want in?", link,
                key=f"friend_game:{event['id']}")
         if person["wants_email"] and db.execute(
                 "SELECT COUNT(*) FROM game_alerts WHERE user_id = ? AND sent_at >= ?",
                 (person["id"], since)).fetchone()[0] < EMAILS_PER_DAY:
             db.execute("INSERT OR IGNORE INTO game_alerts (user_id, event_id, sent_at) VALUES (?, ?, ?)",
                        (person["id"], event["id"], to_db(now_local())))
-            to_email.append((person["email"], person["full_name"].split()[0]))
+            to_email.append((person["email"], person["full_name"].split()[0], kind))
     db.commit()
     if to_email:
         details = {"host": host, "title": title, "when": when, "via": via, "location": event["location"],
@@ -112,16 +139,18 @@ def announce_new_game(event):
 def _send(app, recipients, d):
     with app.test_request_context():
         subject = f"{d['host']} posted a game: {d['title']}"
-        for email, first in recipients:
+        for email, first, kind in recipients:
+            why = (f"you play {d['sport']}" if kind == "sport_games" else
+                   "you're friends with the host or follow or belong to the club")
             try:
                 body, html = compose(
                     subject, f"{d['emoji']} {d['host']} posted a game",
                     [f"Hey {first}, {d['host']} just posted {d['title']}{d['via']}. Want in?",
                      f"When: {d['when']}", f"Where: {d['location']}"],
                     button=("See the game and join", d["url"]),
-                    reason="You're getting this because you're friends with the host or follow or belong to the club. "
+                    reason=f"You're getting this because {why}. "
                            "Turn these emails off in Settings.",
-                    preheader=f"{d['sport']} · {d['when']}", unsubscribe=unsubscribe_url(email, "friend_games"))
-                send_email(email, subject, body, html=html, unsubscribe=unsubscribe_url(email, "friend_games"))
+                    preheader=f"{d['sport']} · {d['when']}", unsubscribe=unsubscribe_url(email, kind))
+                send_email(email, subject, body, html=html, unsubscribe=unsubscribe_url(email, kind))
             except Exception:  # one bad address shouldn't stop the others
                 log.exception("Couldn't email %s about a new game", email)

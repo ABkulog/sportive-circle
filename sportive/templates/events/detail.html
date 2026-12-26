@@ -19,7 +19,17 @@
 {% set left = spots_left(event) %}
 {% set is_host = event.host_id == g.user.id %}
 <a class="back-link" href="{{ url_for('events.feed') }}" data-back>← Back</a>
-{% if event.i_am_going and first_game %}{{ install_tip(title="Want your games one tap away?") }}{% endif %}
+{% set ask_photo = event.i_am_going and not event.cancelled and not g.user.avatar_updated and not g.user.photo_skipped %}
+{% if ask_photo %}
+  {# Not asked at sign-up: here a face helps, and "Not now" is remembered. The home screen tip waits its turn. #}
+  <section class="card photo-ask" aria-labelledby="photo-ask-title">
+    <p><strong id="photo-ask-title">Add a photo</strong><br><span class="muted">So people can find you at the game.</span></p>
+    <a class="btn btn-small" href="{{ url_for('profile.photo_upload', next=request.path) }}">Add</a>
+    <form method="post" action="{{ url_for('profile.photo_skip') }}">
+      {{ csrf_field() }}<input type="hidden" name="next" value="{{ request.path }}">
+      <button class="btn btn-small btn-ghost">Not now</button></form>
+  </section>
+{% elif event.i_am_going and first_game %}{{ install_tip(title="Want your games one tap away?") }}{% endif %}
 <article class="card detail">
   <div class="detail-head">
     <div class="event-emoji big" aria-hidden="true">{{ SPORTS[event.sport][:1] }}</div>
@@ -95,7 +105,6 @@
       {% if is_host %}
         <span class="going-pill">You're hosting</span>
         {# Post it to the feed with your own words and photos (its card, with I'm in, goes under the post) #}
-        <a class="btn btn-block post-event-btn" href="{{ url_for('posts.feed', event=event.id) }}#post">Post this event</a>
       {% elif event.i_am_going %}
         <span class="going-pill">You're going</span>
       {% endif %}
@@ -256,6 +265,9 @@
       <p class="muted">Off campus: the address is in the note.</p>
     {% endif %}
 
+    {% if is_host %}{# the feed already has a line about it: this adds your own words and photos #}
+      <p class="write-post"><a href="{{ url_for('posts.feed', event=event.id) }}#post">Add words or photos on the feed</a></p>
+    {% endif %}
     {% if manage %}
       <form method="post" action="{{ url_for('events.cancel', event_id=event.id) }}" class="cancel-event"
             data-confirm="Cancel this event for everyone? We'll email everyone who joined.">

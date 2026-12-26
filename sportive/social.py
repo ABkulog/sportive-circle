@@ -370,6 +370,23 @@ def friend_suggestions(me):
         {"me": me, "now": to_db(now_local()), "limit": MAX_SUGGESTIONS}).fetchall()
 
 
+def players_of(me, sports, limit=12):
+    """Students who play any of these sports and said yes to being found that way (users.show_in_sports), most
+    sports in common first. Each has `plays`: which of `sports` they picked. Never blocked or suspended people."""
+    if not sports:
+        return []
+    marks = ", ".join(f":s{i}" for i in range(len(sports)))
+    rows = get_db().execute(
+        f"""SELECT u.id, u.full_name, u.avatar_updated, u.grad_year, GROUP_CONCAT(s.sport) AS plays
+            FROM users u JOIN user_sports s ON s.user_id = u.id AND s.sport IN ({marks})
+            WHERE u.show_in_sports = 1 AND u.id != :me AND u.verified = 1 AND u.suspended = 0
+              AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = :me)
+              AND u.id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = :me)
+            GROUP BY u.id ORDER BY COUNT(*) DESC, fold(u.full_name), u.id LIMIT :limit""",
+        {"me": me, "limit": limit, **{f"s{i}": sport for i, sport in enumerate(sports)}}).fetchall()
+    return [{**dict(row), "plays": sorted(row["plays"].split(","))} for row in rows]
+
+
 def suggestion_reason(p):
     """ "Friends with Maya + 2 more · 3 games together" """
     parts = []

@@ -341,12 +341,6 @@ body.hide-tabs { padding-bottom: 0; }
   border-radius: 999px; background: #4b2e83; color: #fff; font: 700 .66rem/1 var(--font);
   box-shadow: 0 0 0 2px var(--bg); }  /* every "new" number is Spirit Purple, ringed so it stands out */
 .top-icons .count-dot { box-shadow: 0 0 0 2px #fff; }  /* on the purple top bar */
-/* Pop-ups (<dialog>): a small centered card, like an iPhone alert. */
-.popup { width: min(340px, calc(100vw - 32px)); padding: 22px 20px 18px; border: 0; border-radius: 16px;
-  background: var(--bg); color: var(--text); text-align: center; box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
-.popup::backdrop { background: rgb(0 0 0 / .45); }
-.popup h2 { margin: 0 0 6px; font-size: 1.15rem; }
-.popup p { margin: 0 0 16px; color: var(--muted); }
 .back-link { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin-bottom: 4px; color: var(--muted); font-weight: 600; font-size: .9rem; }
 
 /* chips & tags: quiet, neutral */
@@ -1053,16 +1047,13 @@ button.link-button { min-height: 36px; }
 .socials-fold summary::before { content: "+"; font-weight: 700; margin-right: 2px; }
 .socials-fold[open] summary::before { content: "−"; }
 
-/* "You're in!" after sign-up: putting the app on the home screen */
-.welcome { display: grid; gap: 12px; justify-items: center; }
-.welcome h1, .welcome p { margin: 0; }
-.welcome-icon { border-radius: 20px; box-shadow: 0 6px 20px rgba(75, 46, 131, .25); }
-.welcome-steps { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 10px; text-align: left; width: 100%; }
-.welcome-steps li { display: flex; align-items: center; gap: 12px; }
-.welcome-steps .step-number { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--purple); color: var(--on-accent); font-weight: 700; }
-.share-icon { display: inline-flex; vertical-align: middle; color: #007aff; }
-.welcome .btn { width: 100%; }
+/* "Start a weekly game" under the games on Play; "Add a photo" on the first game you're in */
+.weekly-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px;
+  padding: 14px 16px; border: 1px solid var(--line); color: var(--text); }
+.weekly-card small { display: block; }
+.photo-ask { margin-bottom: 14px; display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
+.photo-ask p { margin: 0; flex: 1; font-size: .92rem; }
+.photo-ask form { margin: 0; }
 .rec-feed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
 .rec-feed p { margin: 0; }
 .rec-check { font-weight: 600; }
@@ -2044,8 +2035,8 @@ html, body { overflow-x: clip; }
 .poll-votes a { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; }
 .poll-votes summary { list-style: none; }
 .poll-votes summary::-webkit-details-marker { display: none; }
-/* "📣 Post this event": the button on your event, and the line in the ＋ sheet saying which event you're posting */
-.post-event-btn { margin: 8px 0; }
+/* The line in the ＋ sheet saying which event you're posting about, and the quiet link to it on your event */
+.write-post { margin: 12px 0 0; font-size: .92rem; }
 .posting-event { display: grid; gap: 6px; margin: 0 0 10px; }
 .posting-event-label { font-size: .85rem; color: var(--muted); }
 .posting-event-card { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;

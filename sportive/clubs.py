@@ -244,10 +244,10 @@ def suggested_clubs(user_id, sports, limit=3):
 
 
 def featured_clubs(limit=6):
-    """Verified clubs for the landing page."""
+    """Clubs for the landing page: the ones their officers run here first (only those say Verified)."""
     return get_db().execute(
         f"""SELECT c.*, {MEMBER_COUNT}
-           FROM clubs c WHERE c.status = 'approved' ORDER BY member_count DESC, fold(c.name) LIMIT ?""", (limit,)).fetchall()
+           FROM clubs c WHERE c.status = 'approved' ORDER BY c.claimed DESC, member_count DESC, fold(c.name) LIMIT ?""", (limit,)).fetchall()
 
 
 def read_club_form(form, club_id=None, phone_on_file=""):

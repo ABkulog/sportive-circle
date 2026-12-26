@@ -127,7 +127,7 @@ JUNK = ["", " ", "abc", "-1", "0", "99999999999999999999", "1.5", "x" * 100_000,
         "a\r\nb", "\x00", "O'Brien", "%", "2026-02-30T25:61", "null", "[]"]
 
 FIELDS = {
-    "/signup": ["full_name", "email", "password", "password2", "grad_year", "birth_date", "sports"],
+    "/signup": ["full_name", "email", "password", "grad_year", "birth_date", "sports"],
     "/login": ["email", "password", "next"],
     "/forgot": ["email"],
     "/events/new": ["title", "sport", "location", "skill_level", "starts_at", "ends_at", "players", "note",
@@ -145,7 +145,7 @@ FIELDS = {
     "/events/2/edit": ["title", "sport", "location", "skill_level", "starts_at", "ends_at", "players", "note"],
     "/profile/edit": ["full_name", "grad_year", "bio", "pronouns", "gender"],
     "/profile/edit/sports": ["sports", "instagram", "snapchat", "tiktok", "x_handle", "linkedin"],
-    "/signup/sports": ["sports", "theme"],
+    "/signup/sports": ["sports", "show_in_sports"],
     "/signup/texts": ["phone", "consent"],
     "/settings/texts": ["action", "phone", "consent", "code", "sms_updates"],
     "/admin/users/3/tester/give": [],

@@ -56,6 +56,14 @@
     </label>
     <noscript><button class="btn btn-small">Save</button></noscript>
   </form>
+  <form method="post" action="{{ url_for('settings.sport_games') }}">
+    {{ csrf_field() }}
+    <label class="toggle">
+      <input type="checkbox" name="email_sport_games" value="1" {% if g.user.email_sport_games %}checked{% endif %} data-autosubmit>
+      <span>Email me about new games in my sports, once a day at most</span>
+    </label>
+    <noscript><button class="btn btn-small">Save</button></noscript>
+  </form>
 </section>
 
 <section class="settings-group">

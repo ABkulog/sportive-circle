@@ -68,3 +68,9 @@ Feature: Notifications
     And "Sam" is a Husky
     When "Sam" follows "UW Spikeball Club"
     Then "Sam" has 0 on the Profile tab
+
+  @FR-SOC-13
+  Scenario: Someone who plays the sport hears about a new game, even without friends
+    Given "Riley" is a Husky
+    When "Maya" hosts a basketball game tomorrow
+    Then "Riley" has 1 on the Bell icon

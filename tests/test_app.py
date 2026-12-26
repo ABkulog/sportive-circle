@@ -47,14 +47,6 @@ def test_older_uw_addresses_work(accounts, client, app):
         "password2": "longenough1", "birth_date": "2005-01-01"}).data
 
 
-def test_signup_rejects_mismatched_passwords(client):
-    response = client.post("/signup", follow_redirects=True, data={
-        "full_name": "A", "email": "a@uw.edu", "password": "longenough1",
-        "password2": "different11", "birth_date": "2005-01-01",
-    })
-    assert b"Passwords do not match." in response.data
-
-
 def test_signup_is_18_and_over(accounts, client):
     today = now_local().date()
     seventeen = today.replace(year=today.year - 18, day=1) + timedelta(days=40)   # turns 18 in a month or so
@@ -770,22 +762,6 @@ def test_how_it_works_is_short_and_public(client):
     assert faq.status_code == 200 and b"Is it free?" in faq.data
 
 
-def test_new_users_must_add_a_photo(accounts, client):
-    accounts.signup(photo=False)
-    assert client.get("/").headers["Location"] == "/profile/photo"
-    assert client.get("/events/new").headers["Location"] == "/profile/photo"
-    assert client.get("/how-it-works").status_code == 200  # still allowed
-    response = accounts.upload_photo()
-    assert response.headers["Location"] == _after_sign_up("/events/new")  # back to the page they tried to open
-    assert client.get("/").status_code == 200
-
-
-def test_first_photo_goes_straight_home(accounts, client):
-    accounts.signup(photo=False)
-    client.get("/")  # the feed is the normal landing spot, so no special destination
-    assert accounts.upload_photo().headers["Location"] == _after_sign_up("/")
-
-
 def test_photo_is_resized_and_location_data_removed(accounts, client, app):
     from io import BytesIO
     from PIL import Image
@@ -837,15 +813,6 @@ def test_photos_need_login(accounts, client):
     accounts.signup()
     accounts.logout()
     assert client.get("/u/1/photo").headers["Location"].startswith("/login")
-
-
-def test_shared_link_survives_photo_step(accounts, client):
-    accounts.signup(email="host@uw.edu")
-    event_id = event_id_from(client.post("/events/new", data=event_form()))
-    accounts.logout()
-    accounts.signup(email="new@uw.edu", photo=False)
-    client.get(f"/events/{event_id}")
-    assert accounts.upload_photo().headers["Location"] == _after_sign_up(f"/events/{event_id}")
 
 
 def test_deleting_account_removes_photo(accounts, client, app):
@@ -903,17 +870,6 @@ def test_football_on_the_fields(accounts, client):
         "/events/new", data=event_form(sport="football", location="Burke-Gilman Trail")).data
 
 
-def test_add_photo_later(accounts, client):
-    accounts.signup(photo=False)
-    page = client.get("/profile/photo").data.decode()
-    # "Add later" opens a "No problem" pop-up on the same page, with Continue inside it.
-    assert 'data-dialog="later-dialog"' in page and "No problem" in page and "data-dialog-continue" in page
-    response = client.post("/profile/photo/skip")
-    assert response.headers["Location"] == _after_sign_up("/")
-    feed = client.get("/")
-    assert feed.status_code == 200 and b"photo-nudge" not in feed.data  # no banner following you around
-
-
 def test_add_later_leaves_one_reminder_in_the_bell(accounts, client):
     accounts.signup(photo=False)
     client.post("/profile/photo/skip")
@@ -934,15 +890,6 @@ def test_add_later_is_remembered(accounts, client, app):
     assert "Add photo" in client.get("/profile/edit").data.decode()
     photo_page = client.get("/profile/photo").data.decode()
     assert "Add later" not in photo_page and "Step 3 of 3" not in photo_page
-
-
-def test_add_later_keeps_shared_link(accounts, client):
-    accounts.signup(email="host@uw.edu")
-    event_id = event_id_from(client.post("/events/new", data=event_form()))
-    accounts.logout()
-    accounts.signup(email="new@uw.edu", photo=False)
-    client.get(f"/events/{event_id}")
-    assert client.post("/profile/photo/skip").headers["Location"] == _after_sign_up(f"/events/{event_id}")
 
 
 def test_reminder_email_is_friendly(accounts, client, app, monkeypatch):
@@ -1187,11 +1134,6 @@ def test_celebration_and_footer(accounts, client):
 
 
 # ------------------------------------------------------------ badges
-
-def _after_sign_up(destination):
-    """The last sign-up step goes to the one-time "You're in!" screen, which then continues to `destination`."""
-    return f"/welcome?next={destination}"
-
 
 def _user_id(app, email):
     with app.app_context():
@@ -4433,7 +4375,7 @@ def test_phone_scripts_keep_typing_and_say_what_happened(app):
     """Round 19 (real-browser testers): chat emptied words typed while a message was sending, hung forever on a
     stuck send, sent half-typed Japanese/Chinese/Korean on the Enter that picks the word, kept keyboard focus
     outside the photo viewer, and a second double tap on a slow phone took the heart off again. Settings switches
-    swapped the page for "No internet" when offline. "Maybe later" didn't stick, the wizard let you past an empty
+    swapped the page for "No internet" when offline. The wizard let you past an empty
     sport, and Need players said "full" when there was nobody left to find."""
     static = pathlib.Path(app.root_path) / "static"
     chat = (static / "chat.js").read_text()
@@ -4441,10 +4383,9 @@ def test_phone_scripts_keep_typing_and_say_what_happened(app):
     assert "openedFrom.focus" in chat and 'event.key === "Tab"' in chat and "dataset.hearting" in chat
     assert "visibilitychange" in chat and "never throw away something being typed" in chat
     script = (static / "app.js").read_text()
-    assert "Couldn't save. Check your connection" in script and "Saving…" in script and "data-welcome-later" in script
+    assert "Couldn't save. Check your connection" in script and "Saving…" in script
     assert "nobody left to find" in (static / "forms.js").read_text()
     templates = pathlib.Path(app.root_path) / "templates"
-    assert "data-welcome-later" in (templates / "profile/welcome.html").read_text()
     for name in ("events/form.html", "events/quick.html"):
         assert "'Choose a sport', required=True" in (templates / name).read_text()
 
@@ -5038,10 +4979,10 @@ def test_open_spots_filter(accounts, client, app):
 
 
 
-def test_signup_step_counter_counts_the_photo_step(accounts, client):
-    accounts.signup(photo=False)
-    assert "Step 4 of 4" in client.get("/profile/photo").data.decode()   # "Step 3 of 3" when texts are off
-    client.post("/profile/photo/skip")
+def test_signup_step_counter_ends_at_the_code(accounts, client):
+    accounts.signup(verify=False)
+    assert "Step 4 of 4" in client.get("/verify").data.decode()   # "Step 3 of 3" when texts are off
+    client.post("/verify", data={"code": accounts.code_for("dubs@uw.edu")})
     assert "Step 1 of 2" in client.get("/profile/edit").data.decode()
 
 
@@ -5648,24 +5589,15 @@ def test_settings_page_is_separate_from_edit_profile(accounts, client, app):
     assert client.get("/profile/notifications").headers["Location"].endswith("/settings/notifications")
 
 
-def test_dark_mode_from_sign_up_and_settings(accounts, client, app):
-    accounts.signup(verify=False)
-    page = client.get("/signup/sports").data.decode()                 # sign-up screen 2
+def test_dark_mode_from_settings(accounts, client):
+    accounts.signup()                                             # everyone starts with the default look
+    page = client.get("/settings").data.decode()
     assert 'name="theme" value="dark"' in page and "Match my phone" in page
-    client.post("/verify", data={"code": accounts.code_for("dubs@uw.edu")})
-    accounts.upload_photo()                                       # signed up with the default look
     assert 'data-theme="light"' in client.get("/").data.decode()
     client.post("/settings/look", data={"theme": "dark"})
     assert 'data-theme="dark"' in client.get("/").data.decode()
     client.post("/settings/look", data={"theme": "neon"})   # nonsense is ignored
     assert 'data-theme="dark"' in client.get("/").data.decode()
-    accounts.logout()
-    client.post("/signup", data={"full_name": "Night Owl", "email": "owl@uw.edu", "password": "purple-and-gold",
-                                 "password2": "purple-and-gold", "birth_date": "2005-01-15"})
-    client.post("/signup/sports", data={"theme": "system"})
-    with app.app_context():
-        assert get_db().execute("SELECT theme FROM users WHERE email = 'owl@uw.edu'").fetchone()[0] == "system"
-    assert 'data-theme="system"' in client.get("/verify").data.decode()   # the code page already matches
 
 
 def test_each_notification_shows_in_one_place(accounts, client, app):
@@ -5676,7 +5608,7 @@ def test_each_notification_shows_in_one_place(accounts, client, app):
     assert places["invites"] == "bell" and places["club_updates"] == "clubs"
     accounts.signup()
     settings = client.get("/settings/notifications").data.decode()
-    assert settings.count('class="switch"') == 12         # club requests (officers) and trends (admins) hidden
+    assert settings.count('class="switch"') == 13        # club requests (officers) and trends (admins) hidden
     assert "On the Home tab" in settings and "New posts in your sports" in settings
     assert settings.count("In the bell") == 1 and "On the Messages tab" in settings   # one heading per place
     assert settings.count("On the Profile tab") == 1      # friend requests and club updates: one heading
@@ -7306,14 +7238,9 @@ def test_club_page_shows_outsiders_only_a_count_of_members_only_events(accounts,
     assert "Secret practice" not in page and "1 event for members" in page
 
 
-def test_youre_in_screen_after_sign_up(accounts, client, app):
-    """The last sign-up step shows how to put the app on the home screen once, then goes where they were headed."""
-    accounts.signup(photo=False)
-    done = accounts.upload_photo()
-    assert done.headers["Location"] == _after_sign_up("/")
-    page = client.get(done.headers["Location"]).data.decode()
-    assert "You're in!" in page and "Add to Home Screen" in page and 'data-next="/"' in page and "Maybe later" in page
-    assert 'data-next="/"' in client.get("/welcome?next=https://evil.example").data.decode()   # never off-site
+def test_home_screen_tip_on_the_first_game(accounts, client):
+    """Not a sign-up step: the first game shows how to put the app on the home screen."""
+    accounts.signup()
     game = event_id_from(client.post("/events/new", data=event_form(title="Hoops")))
     assert "Want your games one tap away?" in client.get(f"/events/{game}").data.decode()
     second = event_id_from(client.post("/events/new", data=event_form(title="More hoops")))
@@ -7499,11 +7426,11 @@ def test_sign_up_back_button_and_wrong_email(accounts, client, app):
     """Bot round 8: going back to fix sign-up was blocked for a minute; Back after an error hit "Confirm Form
     Resubmission"; the code page had no way out of a mistyped email."""
     data = {"full_name": "Fresh Husky", "email": "fersh@uw.edu", "password": "purple-and-gold",
-            "password2": "purple-and-gold", "birth_date": "2006-03-01", "grad_year": "2030"}
-    bad = client.post("/signup", data={**data, "password2": "nope-nope-nope"})
+            "birth_date": "2006-03-01", "grad_year": "2030"}
+    bad = client.post("/signup", data={**data, "password": "nope"})
     assert bad.status_code == 302 and bad.headers["Location"] == "/signup"    # a normal page, so Back works
     again = client.get("/signup").data.decode()
-    assert "Passwords do not match" in again and 'value="fersh@uw.edu"' in again and "purple-and-gold" not in again
+    assert "at least 8 characters" in again and 'value="fersh@uw.edu"' in again and "purple-and-gold" not in again
     assert client.post("/signup", data=data).headers["Location"] == "/signup/sports"
     code = accounts.code_for("fersh@uw.edu")
     fixed = client.post("/signup", data={**data, "full_name": "Fresh Dawg"})  # Back, fixed the name, Next again
@@ -7516,7 +7443,6 @@ def test_sign_up_back_button_and_wrong_email(accounts, client, app):
     client.post("/verify", data={"code": accounts.code_for("fresh@uw.edu")})
     with app.app_context():
         assert get_db().execute("SELECT verified FROM users WHERE email = 'fresh@uw.edu'").fetchone()[0] == 1
-    accounts.upload_photo()                                                 # (the photo step comes first)
     assert "haven't joined any clubs yet" in client.get("/clubs?mine=1").data.decode()
 
 
@@ -8104,7 +8030,7 @@ def test_my_clubs_only_lists_clubs_you_can_open(accounts, client, app):
 
 def test_empty_my_sports_feed_points_to_all_sports(accounts, client, app):
     accounts.signup(email="mia@uw.edu", name="Mia Husky", sports=("tennis",))
-    page = client.get("/").data.decode()
+    page = client.get("/?scope=interests").data.decode()
     assert "No games for your sports yet" in page and "scope=all" in page
 
 
@@ -8243,6 +8169,9 @@ def _outbox(app):
 def test_friends_get_an_email_and_a_notice_when_you_post_a_game(accounts, client, app):
     ids = _people(accounts, app, "Maya", "Jordan", "Stranger")
     _friends(app, ids["Maya"], ids["Jordan"])
+    with app.app_context():                                               # the stranger doesn't play this sport
+        get_db().execute("DELETE FROM user_sports WHERE user_id = ?", (ids["Stranger"],))
+        get_db().commit()
     _outbox(app).clear()
     _as(accounts, "Maya")
     game = event_id_from(client.post("/events/new", data=event_form(title="Sunset hoops")))

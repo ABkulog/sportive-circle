@@ -2,16 +2,37 @@
 {% from "_macros.html" import avatar, club_logo, icon, verified_badge %}
 {% block title %}{{ 'Search: ' ~ q if q else 'Search' }}{% endblock %}
 {% block content %}
+{# Who plays a sport: only students who said yes to being found that way (Edit profile, or sign-up) #}
+{% macro player_list(title) %}
+  {% if sports %}
+  <section aria-labelledby="players">
+    <h2 class="section-title" id="players">{{ title }}</h2>
+    {% if players %}
+      <ul class="result-list">
+        {% for p in players %}
+          <li><a class="result" href="{{ url_for('profile.view', user_id=p.id) }}">{{ avatar(p.id, p.full_name, p.avatar_updated, 40) }}
+            <span><strong>{{ p.full_name }}</strong>
+              <small class="muted">{% for s in p.plays[:3] %}{{ SPORTS[s] }}{{ ', ' if not loop.last }}{% endfor %}{% if p.grad_year %} · Class of {{ p.grad_year }}{% endif %}</small></span></a></li>
+        {% endfor %}
+      </ul>
+    {% elif g.user.show_in_sports %}
+      <p class="muted">Nobody else is listed yet.</p>
+    {% endif %}
+    {% if not g.user.show_in_sports %}<p class="muted"><a href="{{ url_for('profile.edit_sports') }}#listed">Let players find you too</a></p>{% endif %}
+  </section>
+  {% endif %}
+{% endmacro %}
 <h1 class="visually-hidden">Search</h1>
 <form method="get" action="{{ url_for('search.search') }}" class="search-box" role="search">
-  <label for="search-q" class="visually-hidden">Search clubs and people</label>
-  <input id="search-q" type="search" name="q" value="{{ q }}" placeholder="Search clubs and people" autocomplete="off" {% if not q %}autofocus{% endif %}>
+  <label for="search-q" class="visually-hidden">Search clubs, people and sports</label>
+  <input id="search-q" type="search" name="q" value="{{ q }}" placeholder="Search clubs, people and sports" autocomplete="off" {% if not q %}autofocus{% endif %}>
   <button class="visually-hidden">Search</button>{# Enter searches, like Instagram #}
 </form>
 
 {% if too_short %}
   <p class="muted">Type at least 2 letters.</p>
 {% elif q %}
+  {{ player_list('People who play ' ~ (SPORTS[sports[0]] if sports|length == 1 else 'these sports')) }}
   <section aria-labelledby="club-results">
     <h2 class="section-title" id="club-results">Clubs</h2>
     {% if clubs %}
@@ -26,6 +47,7 @@
       <p class="muted">No clubs match "{{ q }}". <a href="{{ url_for('clubs.directory') }}">See every club</a></p>
     {% endif %}
   </section>
+  {% if people or not sports %}{# "basketball" is a sport, not a name nobody has #}
   <section aria-labelledby="people-results">
     <h2 class="section-title" id="people-results">People</h2>
     {% if people %}
@@ -37,10 +59,12 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">No one matches "{{ q }}".</p>
+      <p class="muted">No names match "{{ q }}".</p>
     {% endif %}
   </section>
+  {% endif %}
 {% else %}
+  {{ player_list('People who play your sports') }}
   {% if popular %}
     <section aria-labelledby="popular-clubs">
       <h2 class="section-title" id="popular-clubs">Popular clubs</h2>

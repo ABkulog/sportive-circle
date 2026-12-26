@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sport_checkboxes %}
+{% from "_macros.html" import sport_checkboxes, listed_toggle %}
 {% block title %}Socials and sports{% endblock %}
 {% block content %}
 <a class="back-link" href="{{ url_for('profile.edit') }}">← Edit profile</a>
@@ -22,6 +22,7 @@
       </div>
     </details>
     {{ sport_checkboxes(form, legend=False) }}
+    {{ listed_toggle(form) }}
     <fieldset class="field">
       <legend>Clubs to suggest <em>(for men's and women's teams)</em></legend>
       <div class="segmented" role="radiogroup" aria-label="Clubs to suggest">

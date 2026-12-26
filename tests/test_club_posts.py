@@ -197,7 +197,7 @@ def test_all_clubs_feed_and_a_tidy_feed_top(accounts, client, app):
 def test_play_says_how_many_sports_instead_of_listing_fifty(accounts, client):
     """Someone who picked every sport got a paragraph of sport names above the games."""
     accounts.signup(email="all@uw.edu", sports=("running", "tennis", "soccer", "hiking", "basketball"))
-    page = client.get("/").data.decode()
+    page = client.get("/?scope=interests").data.decode()
     assert "Showing your 5 sports" in page and "Change sports" in page
 
 
@@ -875,7 +875,7 @@ def test_post_your_event_with_words_and_photos(accounts, client, app):
     response = client.post("/events/new", data=event_form())
     event_id = int(response.headers["Location"].rsplit("/", 1)[1])
     page = client.get(f"/events/{event_id}").data.decode()
-    assert f'href="/feed?event={event_id}#post">Post this event</a>' in page
+    assert f'href="/feed?event={event_id}#post">Add words or photos on the feed</a>' in page and "Post this event" not in page
     sheet = client.get(f"/feed?event={event_id}").data.decode()
     assert f'name="event_id" value="{event_id}"' in sheet and "Your game goes under your post" in sheet
     photos = [(BytesIO(make_image()), "court.png")]
@@ -888,7 +888,7 @@ def test_post_your_event_with_words_and_photos(accounts, client, app):
     post(client, event_id=str(event_id), sport="basketball", body="")        # just the event is fine too
     accounts.logout()
     accounts.signup(email="other@uw.edu", sports=("basketball",))
-    assert ">Post this event</a>" not in client.get(f"/events/{event_id}").data.decode()  # only its host
+    assert "Add words or photos on the feed" not in client.get(f"/events/{event_id}").data.decode()  # only its host
     assert "Your game goes under your post" not in client.get(f"/feed?event={event_id}").data.decode()
     post(client, event_id=str(event_id), sport="basketball", body="Not mine")
     with app.app_context():
