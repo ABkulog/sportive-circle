@@ -91,7 +91,9 @@ CREATE TABLE IF NOT EXISTS rsvps (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),  -- the app always passes Seattle time
     reminder_sent INTEGER NOT NULL DEFAULT 0,
     team          INTEGER,                         -- team vs team: 1 = the host's team, 2 = the challengers
-    remind_minutes INTEGER NOT NULL DEFAULT 60,    -- reminder email this many minutes before (0 = none)
+    remind_minutes INTEGER NOT NULL DEFAULT 60,    -- reminder email this many minutes before (0 = none, 720 = the evening before)
+    ride           TEXT NOT NULL DEFAULT '',       -- a ski trip: driving / need / meet (constants.RIDES), '' = didn't say
+    ride_seats     INTEGER NOT NULL DEFAULT 0,     -- driving: seats for other people
     PRIMARY KEY (event_id, user_id)
 );
 

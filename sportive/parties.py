@@ -15,6 +15,7 @@ from .db import get_db
 from .events import KEPT_OUT, event_title, get_event, kept_out, not_for_me, query_events, spots_left, try_join
 from .links import public_url
 from .invites import (HOLD_TIME, MAX_PARTY, held_spots, hold_minutes_left, hold_spots, invite_outcomes, invited_too_often, my_invite, now_param, team_counts)
+from .reminders import default_reminder
 from .sms import drop_queued_texts, queue_text
 from .notifications import notify
 from .social import can_message, friends_of, is_blocked_between, too_many_messages
@@ -195,8 +196,9 @@ def send_party(event, chosen, team, joining_now, note=""):
             return f"Only {for_friends} spot{'s' if for_friends != 1 else ''} left for friends."
         title, first = event_title(event), g.user["full_name"].split()[0]
         if joining_now:
-            db.execute("INSERT OR IGNORE INTO rsvps (event_id, user_id, created_at, team) VALUES (?, ?, ?, ?)",
-                       (event["id"], me, now_param(), team))
+            db.execute("INSERT OR IGNORE INTO rsvps (event_id, user_id, created_at, team, remind_minutes)"
+                       " VALUES (?, ?, ?, ?, ?)",
+                       (event["id"], me, now_param(), team, default_reminder(event["sport"])))
             mine = my_invite(event["id"], me)
             if mine:  # I was invited myself: that invite is answered now
                 db.execute("UPDATE invites SET status = 'accepted' WHERE id = ?", (mine["id"],))

@@ -2122,3 +2122,13 @@ html, body { overflow-x: clip; }
 /* No emojis (the owner's call): a sport's first letter stands in its circle, bold like an initial avatar. */
 .event-emoji, .club-emoji, .spot-emoji, .highlight-ring, .chat-game-emoji { font-weight: 700; color: var(--purple); }
 .event-emoji { font-size: 1.25rem; }
+
+/* A ski trip: "How are you getting there?" (the seats show only for a driver) */
+.ride-pick { display: grid; gap: 10px; }
+.ride-pick .choice-pills { gap: 6px; }
+.ride-seats { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: .9rem; }
+.ride-seats select { width: auto; min-height: 44px; }
+.ride-pick:not(:has(input[value="driving"]:checked)) .ride-seats { display: none; }
+.ride-form { display: grid; gap: 8px; margin: 14px 0; text-align: left; scroll-margin-top: 80px; }
+.ride-title { margin: 0; }
+.ride-of { font-size: .85rem; }

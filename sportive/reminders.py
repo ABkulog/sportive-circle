@@ -10,7 +10,7 @@ import logging
 import random
 import threading
 import time
-from datetime import timedelta
+from datetime import datetime, time as clock_time, timedelta
 
 import click
 from flask import Blueprint, abort, current_app, jsonify, request
@@ -18,20 +18,53 @@ from flask.cli import with_appcontext
 
 from .backups import backup_round
 from .clubs import clubs_round
-from .constants import SPORTS
+from .constants import SPORTS, TRIP_SPORTS
 from .db import get_db
 from .digest import weekly_round
 from .mail import compose, send_email
 from .sms import text_user
 from .textutil import same_secret
 from .unsubscribe import unsubscribe_url
-from .timeutil import fmt_clock, from_db, now_local, real_gap, to_db
+from .timeutil import fmt_clock, fmt_when, from_db, now_local, real_gap, to_db
 from .uwrec import sync_round as uw_rec_round
 
 log = logging.getLogger(__name__)
 
 REMIND_BEFORE = timedelta(minutes=60)  # the earliest a reminder goes out
 REMIND_CHOICES = {60: "1 hour before", 30: "30 min before", 0: "No reminder"}  # each player picks on the game page
+EVENING_BEFORE = 720   # a ski trip leaves at 6 AM: its reminder comes the evening before, not an hour before
+EVENING = clock_time(19)
+
+
+def remind_choices(sport):
+    """The reminders someone can pick for a game of this sport."""
+    return {EVENING_BEFORE: "The evening before", **REMIND_CHOICES} if sport in TRIP_SPORTS else REMIND_CHOICES
+
+
+def default_reminder(sport):
+    return EVENING_BEFORE if sport in TRIP_SPORTS else 60
+
+
+def is_due(row, now):
+    """Is it time for this player's reminder? "The evening before" is 7 PM the day before; someone who joined
+    after that gets it an hour before instead."""
+    starts, minutes = from_db(row["starts_at"]), row["remind_minutes"]
+    if minutes == EVENING_BEFORE:
+        evening = datetime.combine(starts.date() - timedelta(days=1), EVENING, tzinfo=starts.tzinfo)
+        if from_db(row["joined_at"][:16]) < evening:
+            return now >= evening
+        minutes = 60
+    return real_gap(now, starts) <= timedelta(minutes=minutes)
+
+
+def starts_phrase(row, minutes):
+    """"starts in 45 min", or for a trip's evening reminder "is tomorrow at 6:00 AM"."""
+    if minutes <= 60:
+        return f"starts in {minutes} min"
+    day = "today" if from_db(row["starts_at"]).date() == now_local().date() else "tomorrow"
+    return f"is {day} at {fmt_clock(row['starts_at'])}"
+
+
 # Someone who joined 5 minutes before a game doesn't need a reminder about it.
 MIN_NOTICE = timedelta(minutes=15)
 CHECK_EVERY = timedelta(minutes=5)
@@ -50,11 +83,14 @@ def reminder_email(row, minutes):
     else:
         plans_changed = "Can't make it? Tap “Leave” on the game so someone else can take your spot."
 
-    subject = f"{title} starts in {minutes} min"
+    subject = f"{title} {starts_phrase(row, minutes)}"
+    trip = row["sport"] in TRIP_SPORTS
+    if trip:
+        plans_changed = "Sharing a car? Agree on the pickup time and place in the trip's chat. " + plans_changed
     body, html = compose(
         subject, subject,
-        [f"Hey {first_name}, your game is coming up:",
-         f"{fmt_clock(row['starts_at'])} (in {minutes} min)", row["location"], crew],
+        [f"Hey {first_name}, your {'trip' if trip else 'game'} is coming up:",
+         f"{fmt_clock(row['starts_at'])} (in {minutes} min)" if minutes <= 60 else fmt_when(row["starts_at"]), row["location"], crew],
         after=[plans_changed],
         button=("See the game", link),
         reason="You're getting this because you joined this game. Pick 30 min or no reminder on the game page, "
@@ -78,16 +114,17 @@ def send_due_reminders():
            JOIN users u ON u.id = r.user_id
            WHERE r.reminder_sent = 0 AND r.remind_minutes > 0 AND e.cancelled = 0 AND u.verified = 1 AND u.suspended = 0
              AND (u.email_reminders = 1 OR (u.sms_updates = 1 AND u.phone_verified = 1))
-             AND e.starts_at > :now AND e.starts_at <= :soon
+             AND e.starts_at > :now AND e.starts_at <= CASE WHEN r.remind_minutes = :evening THEN :tomorrow ELSE :soon END
              AND NOT EXISTS (SELECT 1 FROM clubs c WHERE c.id = e.club_id AND c.status != 'approved')  -- on hold""",
         # An hour extra: the night clocks jump ahead, 3:30 AM is only an hour after 1:30 (checked below).
-        {"now": to_db(now), "soon": to_db(now + REMIND_BEFORE + timedelta(hours=1))},
+        {"now": to_db(now), "soon": to_db(now + REMIND_BEFORE + timedelta(hours=1)),
+         "evening": EVENING_BEFORE, "tomorrow": to_db(now + timedelta(days=2))},
     ).fetchall()
 
     sent = 0
     for row in rows:
-        if real_gap(now, from_db(row["starts_at"])) > timedelta(minutes=row["remind_minutes"]):
-            continue  # picked "30 min before": not yet
+        if not is_due(row, now):
+            continue  # picked "30 min before", or it isn't the evening before yet
         # Mark it before sending, and only send if this run was the one that marked it: the app runs more
         # than one copy of itself, and nobody should get the same reminder twice. (A failed send isn't retried.)
         claimed = db.execute("UPDATE rsvps SET reminder_sent = 1 WHERE event_id = ? AND user_id = ?"
@@ -107,8 +144,9 @@ def send_due_reminders():
             # A text too, for people who asked for texts (sms.text_user checks that, and never raises).
             title = f"{SPORTS[row['sport']]} pickup game" if row["is_quick"] else row["title"]
             link = f"{current_app.config['PUBLIC_URL'].rstrip('/')}/events/{row['event_id']}"
-            if text_user(row["user_id"], f"{title} starts at {fmt_clock(row['starts_at'])} (in {minutes} min) at "
-                                         f"{row['location']}. {link}", kind="reminder") and not row["email_reminders"]:
+            if text_user(row["user_id"], (f"{title} starts at {fmt_clock(row['starts_at'])} (in {minutes} min) at "
+                                          f"{row['location']}. {link}" if minutes <= 60 else
+                                          f"{title} {starts_phrase(row, minutes)}. {link}"), kind="reminder") and not row["email_reminders"]:
                 sent += 1
     return sent
 

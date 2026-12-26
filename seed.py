@@ -36,7 +36,7 @@ EVENTS = [
      "Intermediate", 8, 0, "Meet at the climbing wall front desk.", 0),
     (0, "Easy 5K on the Burke-Gilman", "running", "Burke-Gilman Trail", (1, 7, 30), 1, "Casual",
      20, 0, "About 9:30/mile pace. Meet at the trail by the UW Tower.", 0),
-    (2, "Stevens Pass day trip", "snow", "Off campus (see note)", (6, 6, 0), 12, "All levels", 5, 0,
+    (2, "Stevens Pass day trip", "snow", "Stevens Pass", (6, 6, 0), 12, "All levels", 5, 0,
      "Carpool from the U District at 6am. Split gas.", 0),
     (3, "Doubles at the courts", "tennis", "IMA South Tennis Courts", (3, 16, 0), 1.5, "Casual", 4, 0,
      "", 0),

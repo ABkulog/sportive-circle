@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import avatar, icon, install_tip %}
+{% from "_macros.html" import avatar, icon, install_tip, ride_field %}
 {% block title %}{{ event_title(event) }}{% endblock %}
 {# A members-only game's place is for members, players and invited friends (the club page hides it too). #}
 {% set place_hidden = event.members_only and not inside %}
@@ -52,6 +52,7 @@
       {{ event.going_count + event.extra_players }} going{% if event.max_players and not event.cancelled %} of {{ event.max_players }}
         · {% if left == 0 %}<strong>full</strong>{% else %}<strong>{{ left }} spot{{ 's' if left != 1 }} left</strong>{% endif %}{% endif %}
       {% if event.held_count %}<small class="muted fact-note">{{ event.held_count }} held for invited friends</small>{% endif %}
+      {% if event.sport in TRIP_SPORTS %}<small class="fact-note" id="ride-note">{{ ride_note(event) }}</small>{% endif %}
     </dd></div>
   </dl>
 
@@ -114,6 +115,18 @@
           </div>
           <small class="muted">The link works for friends who aren't on the app: they sign up and they're in{% if event.is_private %}{% if is_host %}, no password needed{% else %} once {{ event.host_name.split()[0] }} says yes{% endif %}{% endif %}.</small>
         </div>
+        {% if my_ride and not ended %}
+          {# Saves in place; my line under Who's going and the seats left update with it #}
+          <form method="post" action="{{ url_for('events.set_ride', event_id=event.id) }}" class="ride-form" id="ride" data-autosave
+                data-autosave-refresh="ride-note ride-{{ g.user.id }}">
+            {{ csrf_field() }}
+            <p class="ride-title"><strong>How are you getting there?</strong>
+              <span class="saved-note" data-autosave-status aria-live="polite"></span></p>
+            {{ ride_field(my_ride.ride, my_ride.ride_seats if my_ride.ride == 'driving' else 3, required=True) }}
+            <small class="muted">Sort out pickup in the trip's <a href="{{ url_for('social.event_chat', event_id=event.id) }}">chat</a>.</small>
+            <noscript><button class="btn btn-small">Save</button></noscript>
+          </form>
+        {% endif %}
         {% if my_reminder is not none and not ended %}
           {% if g.user.email_reminders %}
             <form method="post" action="{{ url_for('events.set_reminder', event_id=event.id) }}" class="reminder-pick" data-autosave>
@@ -256,6 +269,9 @@
   <a class="person" href="{{ url_for('profile.view', user_id=person.id) }}">{{ avatar(person.id, person.full_name, person.avatar_updated, 36) }}{{ person.full_name }}</a>
   {% if is_team(person.id) %}<span class="team-pill" title="Runs Sportive Circle">Team</span>{% endif %}
   {% if person.grad_year %}<span class="muted">’{{ (person.grad_year|string)[-2:] }}</span>{% endif %}
+  {% if event.sport in TRIP_SPORTS %}<span class="muted ride-of" id="ride-{{ person.id }}">
+    {%- if person.ride == 'driving' %}Driving{% if person.ride_seats %}, {{ person.ride_seats }} seat{{ 's' if person.ride_seats != 1 }}{% endif %}
+    {%- elif person.ride == 'need' %}Needs a ride{% elif person.ride == 'meet' %}Meeting there{% endif %}</span>{% endif %}
   {% if person.id == event.host_id %}<span class="badge badge-purple">Host</span>
   {% elif manage and person.id != g.user.id and not ended and not event.cancelled %}
     <form method="post" action="{{ url_for('events.remove_player', event_id=event.id, user_id=person.id) }}" class="remove-player"

@@ -138,3 +138,9 @@ Feature: Games
     And "Sam" is a Husky
     When "Sam" opens the chat for Maya's game
     Then they see "Join the game to use its chat"
+
+  @FR-PLAY-38
+  Scenario: Finding a ride to the mountain
+    Given "Maya" posts a ski trip to "Stevens Pass" and is driving with 2 free seats
+    When "Jordan" joins Maya's trip and needs a ride
+    Then "Jordan" sees "1 car seat open" on Maya's trip

@@ -133,6 +133,7 @@ LOCATIONS = [
     "Archery Range lawn (by the Penthouse Theatre)",
     "Area 01 (Maple Hall)",
     "Burke-Gilman Trail",
+    "Crystal Mountain",
     "Denny Field",
     "Emerald City Boxing Gym (Roosevelt)",
     "Fitness Center West (under Elm Hall)",
@@ -161,6 +162,8 @@ LOCATIONS = [
     "Recreation Field 4 (by the golf range)",
     "Red Square",
     "Sand Volleyball Courts (by the IMA)",
+    "Stevens Pass",
+    "The Summit at Snoqualmie",
     "UW Golf Driving Range",
     "University Playground (U District)",
     "Waterfront Activities Center (WAC)",
@@ -206,6 +209,11 @@ U_PLAYGROUND = "University Playground (U District)"     # 9th Ave NE & NE 50th: 
 LAURELHURST = "Laurelhurst Playfield"                   # fields, and a tennis court with pickleball lines
 RAVENNA = "Ravenna Park"                                # wooded trails along the ravine
 PARK_FIELDS = [MONTLAKE, MAGNUSON, U_PLAYGROUND, LAURELHURST]  # grass fields for ball sports
+# The ski areas students drive to for a day (the owner, Dec 2026: "find a ski partner / car").
+SUMMIT = "The Summit at Snoqualmie"
+STEVENS = "Stevens Pass"
+CRYSTAL = "Crystal Mountain"
+MOUNTAINS = [CRYSTAL, STEVENS, SUMMIT]
 OFF_CAMPUS = "Off campus (see note)"
 ONLINE = "Online"
 HUB = "The HUB (Husky Union Building)"  # the student union
@@ -298,6 +306,8 @@ LOCATION_COORDS = {
     U_PLAYGROUND: (47.664400, -122.319300),   # 4745 9th Ave NE
     LAURELHURST: (47.659589, -122.278993),    # 4544 NE 41st St
     RAVENNA: (47.671765, -122.307349),
+    # Ski areas: no pin (Play's map is campus and the parks around it), so the maps app finds them by name.
+    CRYSTAL: None, STEVENS: None, SUMMIT: None,
 }
 
 # Open grass/turf areas, good for field sports like soccer and frisbee.
@@ -318,7 +328,7 @@ SPORT_LOCATIONS = {
     "climbing": [IMA, OFF_CAMPUS],                             # the Crags climbing center is in the IMA
     "gym": [IMA, FITNESS_WEST, OFF_CAMPUS],
     "rowing": [WAC, OFF_CAMPUS],
-    "snow": [OFF_CAMPUS],
+    "snow": MOUNTAINS + [OFF_CAMPUS],
     "hiking": [RAVENNA, OFF_CAMPUS],
     "biking": [TRAIL, OFF_CAMPUS],
     "esports": [HUB_GAMES, HUB, ONLINE, OFF_CAMPUS],     # HUB Games has a PC gaming lounge
@@ -430,6 +440,13 @@ DEFAULT_MAX_HOURS = 6
 SPORT_MAX_HOURS = {"hiking": 72, "snow": 72, "biking": 72, "rowing": 12, "running": 12, "esports": 12, "other": 72,
                    "cricket": 8, "equestrian": 12, "sailing": 12, "triathlon": 12}
 
+# Sports you drive to for the day. Their games are "trips": everyone going can say how they're getting there
+# (RIDES), a new one starts out as a full day, and its reminder comes the evening before.
+TRIP_SPORTS = ("snow",)
+TRIP_START, TRIP_HOURS = "07:00", 10
+RIDES = {"driving": "I'm driving", "need": "Need a ride", "meet": "Meeting there"}
+MAX_RIDE_SEATS = 7
+
 # "Need players" quick posts: (minutes from now, label)
 QUICK_START_OPTIONS = [(0, "Right now"), (15, "In 15 min"), (30, "In 30 min"), (60, "In 1 hour"), (120, "In 2 hours")]
 QUICK_DURATIONS = [(30, "30 min"), (60, "1 hour"), (90, "1.5 hours"), (120, "2 hours")]
@@ -438,6 +455,12 @@ QUICK_DURATIONS = [(30, "30 min"), (60, "1 hour"), (90, "1.5 hours"), (120, "2 h
 # From UW Recreation's courts page (washington.edu/ima/ima-building/facility-field-reservations) and
 # Seattle Parks (greenlakepickleball.org), checked Sept 2026.
 PLACE_TIPS = {
+    # Parking for the 2026-27 season, from each resort's parking page (checked Dec 2026).
+    ("snow", SUMMIT): "About an hour's drive. Parking costs $15 to $25 Friday to Sunday and on holidays. "
+                      "Cars with 4 or more people may park free if they get there before 10 AM.",
+    ("snow", STEVENS): "About 2 hours' drive. Most weekends and holidays need a parking reservation, free for cars "
+                       "with 4 or more people. Check that US 2 is open.",
+    ("snow", CRYSTAL): "About 2 hours' drive. Weekend and holiday mornings need a parking reservation.",
     ("pickleball", IMA_NORTH_COURTS): "Court 12 is for pickleball and court 11 is shared with tennis. "
                                       "First come, first served.",
     ("pickleball", IMA): "Indoor pickleball is in Gym B, Thursdays 2-5 PM. Needs an IMA membership.",

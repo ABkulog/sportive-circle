@@ -925,3 +925,20 @@ def open_admin_suggestions(world, name):
 def visitor_suggestions(world):
     client = world.app.test_client()
     world.saw(client.get("/suggestions", follow_redirects=True), client)
+
+
+@given(parsers.parse('"{host}" posts a ski trip to "{place}" and is driving with {seats:d} free seats'))
+def posts_ski_trip(world, host, place, seats):
+    host_game(world, host, title="", sport="snow", location=place, ride="driving", ride_seats=str(seats))
+
+
+@when(parsers.parse('"{guest}" joins {host}\'s trip and needs a ride'))
+def joins_trip(world, guest, host):
+    client = world.person(guest).client
+    client.post(f"/events/{world.games[host]}/join")
+    client.post(f"/events/{world.games[host]}/ride", data={"ride": "need"})
+
+
+@then(parsers.parse('"{name}" sees "{text}" on {host}\'s trip'))
+def sees_on_trip(world, name, text, host):
+    assert text in world.person(name).client.get(f"/events/{world.games[host]}").data.decode()

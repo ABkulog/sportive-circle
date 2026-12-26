@@ -472,6 +472,14 @@
         // shows the real reason (log in, or "your form expired").
         if (!response.ok || new URL(response.url).pathname.startsWith("/login")) { form.submit(); return; }
         if (status) status.textContent = "Saved";
+        // data-autosave-refresh="id id": parts of the page this setting changes, taken from the page the server sent back
+        if (form.dataset.autosaveRefresh) {
+          const fresh = new DOMParser().parseFromString(await response.text(), "text/html");
+          form.dataset.autosaveRefresh.split(" ").forEach((id) => {
+            const now = document.getElementById(id), then = fresh.getElementById(id);
+            if (now && then) now.textContent = then.textContent.trim();
+          });
+        }
       });
     });
   });

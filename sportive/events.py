@@ -13,7 +13,8 @@ from .badges import sync_badges
 from .clubs import featured_clubs
 from .constants import (DEFAULT_MAX_HOURS, DEFAULT_PLAYERS, LOCATION_COORDS, OFF_CAMPUS, OPEN_TO_GENDERS, OPEN_TO_LABELS, OPEN_TO_PHRASE,
                         STATED_GENDERS, LOCATIONS, QUICK_DURATIONS, QUICK_START_OPTIONS,
-                        SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS, sport_mark)
+                        SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS, sport_mark,
+                        MAX_RIDE_SEATS, MOUNTAINS, RIDES, TRIP_HOURS, TRIP_SPORTS, TRIP_START)
 from .db import get_db, user_sports
 from .invites import (HELD, MAX_PARTY, count_wrong_password, held_spots, hold_minutes_left, hold_spots,
                       holds_for_others, invited_too_often, my_invite, now_param, pending_invites, requested_invites, team_counts, too_many_password_tries)
@@ -21,7 +22,7 @@ from .friendgames import announce_new_game, update_announcements
 from .placehours import closed_message
 from .links import public_url
 from .sms import text_user
-from .reminders import REMIND_CHOICES
+from .reminders import default_reminder, remind_choices
 from .notifications import mark_seen, notify
 from .mail import compose, send_email
 from .social import friends_of, is_blocked_between
@@ -67,6 +68,8 @@ def query_events(where, params=None, order="e.starts_at", limit=100, on_hold=Fal
                (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id) AS going_count,
                EXISTS (SELECT 1 FROM rsvps r WHERE r.event_id = e.id AND r.user_id = :me) AS i_am_going,
                {HELD} AS held_count,
+               (SELECT COALESCE(SUM(r.ride_seats), 0) FROM rsvps r WHERE r.event_id = e.id AND r.ride = 'driving') AS car_seats,
+               (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id AND r.ride = 'need') AS need_ride,
                EXISTS (SELECT 1 FROM invites i WHERE i.event_id = e.id AND i.guest_id = :me
                        AND i.status = 'pending') AS i_am_invited,
                EXISTS (SELECT 1 FROM club_members cm WHERE cm.club_id = e.club_id AND cm.user_id = :me
@@ -130,6 +133,30 @@ def spots_left(event):
     return max(event["max_players"] - event["going_count"] - event["extra_players"] - event["held_count"], 0)
 
 
+def ride_note(event):
+    """A ski trip's cars in a few words, for its card and page: "2 car seats open", "1 needs a ride", or "" when
+    there's nothing to say. Private and members-only trips only tell the people inside."""
+    if event["sport"] not in TRIP_SPORTS or event["cancelled"] or game_over(event):
+        return ""
+    if (event["is_private"] or event["members_only"]) and (g.get("user") is None or not can_see_inside(event)):
+        return ""
+    free = event["car_seats"] - event["need_ride"]
+    if free > 0:
+        return f"{free} car seat{'s' if free != 1 else ''} open"
+    if free < 0:
+        return f"{-free} need{'s' if free == -1 else ''} a ride"
+    return ""
+
+
+def read_ride(form, sport):
+    """How someone is getting to a trip: (ride, seats for others). ("", 0) if they didn't say or it isn't a trip."""
+    ride = form.get("ride", "")
+    if sport not in TRIP_SPORTS or ride not in RIDES:
+        return "", 0
+    seats = _int(form.get("ride_seats")) or 0
+    return ride, min(max(seats, 0), MAX_RIDE_SEATS) if ride == "driving" else 0
+
+
 def game_over(event):
     """The game has ended (a post's game card says Ended, not I'm in)."""
     return from_db(event["ends_at"]) < now_local()
@@ -165,8 +192,11 @@ def place_map(location):
     if location not in LOCATION_COORDS:
         return None
     coords = LOCATION_COORDS[location]
+    drive = location in MOUNTAINS
     if coords:
         destination = f"{coords[0]},{coords[1]}"
+    elif drive:
+        destination = quote(f"{location}, Washington")
     else:  # no single pin: let the maps app search for it by name
         destination = quote(f"{location}, University of Washington, Seattle")
     return {
@@ -174,8 +204,8 @@ def place_map(location):
         "lat": coords[0] if coords else None,
         "lng": coords[1] if coords else None,
         # Both links start from wherever the person is right now.
-        "google": f"https://www.google.com/maps/dir/?api=1&destination={destination}&travelmode=walking",
-        "apple": f"https://maps.apple.com/?daddr={destination}&dirflg=w",
+        "google": f"https://www.google.com/maps/dir/?api=1&destination={destination}&travelmode={'driving' if drive else 'walking'}",
+        "apple": f"https://maps.apple.com/?daddr={destination}&dirflg={'d' if drive else 'w'}",
     }
 
 
@@ -229,9 +259,10 @@ def event_place(event):
     name = text if text and not is_link else "Off campus"
     if lat is not None:
         destination = f"{lat},{lng}"
+        # No travel mode: off campus can be a park nearby or a mountain, so the maps app picks (not a 50-mile walk).
         return {"name": name, "lat": lat, "lng": lng,
-                "google": f"https://www.google.com/maps/dir/?api=1&destination={destination}&travelmode=walking",
-                "apple": f"https://maps.apple.com/?daddr={destination}&dirflg=w"}
+                "google": f"https://www.google.com/maps/dir/?api=1&destination={destination}",
+                "apple": f"https://maps.apple.com/?daddr={destination}"}
     if is_link:  # a short share link: open it in whichever app made it
         return {"name": name, "lat": None, "lng": None, "google": text, "apple": text, "link_only": True}
     if text:
@@ -423,8 +454,8 @@ def round_up_5(dt):
     return dt + timedelta(minutes=-dt.minute % 5)
 
 
-def insert_event(data, reserve=()):
-    """Save a new game with its host going, and reserve spots for the friends in `reserve` (the caller has
+def insert_event(data, reserve=(), ride=("", 0)):
+    """Save a new game with its host going (`ride`: how the host gets to a trip), and reserve spots for the friends in `reserve` (the caller has
     checked they're friends and that they fit). One commit, so nobody can take those spots in between."""
     db = get_db()
     cur = db.execute(
@@ -439,8 +470,10 @@ def insert_event(data, reserve=()):
          "place_lat": None, "place_lng": None, "place_address": "", **data},
     )
     # The host is automatically going to their own event (on team 1 in a team vs team game).
-    db.execute("INSERT INTO rsvps (event_id, user_id, created_at, team) VALUES (?, ?, ?, ?)",
-               (cur.lastrowid, g.user["id"], to_db(now_local()), 1 if data.get("team_size") else None))
+    db.execute("INSERT INTO rsvps (event_id, user_id, created_at, team, remind_minutes, ride, ride_seats)"
+               " VALUES (?, ?, ?, ?, ?, ?, ?)",
+               (cur.lastrowid, g.user["id"], to_db(now_local()), 1 if data.get("team_size") else None,
+                default_reminder(data["sport"]), *ride))
     if reserve:
         event = get_event(cur.lastrowid)
         hold_spots(event["id"], g.user["id"], reserve, 1 if data.get("team_size") else None,
@@ -771,6 +804,9 @@ def games_open_to_me():
 
 def default_title(sport, location):
     """A name for games created without one: "Basketball at the IMA", "Soccer at Denny Field"."""
+    if sport in TRIP_SPORTS:
+        where = location[0].lower() + location[1:] if location.startswith("The ") else location
+        return "Ski trip" if location == OFF_CAMPUS else f"Ski trip to {where}"
     place = location.split(" (")[0]
     place = {"IMA": "the IMA", "Online": "online"}.get(place, place)
     if place.startswith("The "):  # "at the HUB", "at the Quad"
@@ -812,7 +848,10 @@ def level_list(skill_level):
     return [level for level in skill_level.split(", ") if level in CLUB_LEVELS]
 
 
-def default_times():
+def default_times(sport=""):
+    if sport in TRIP_SPORTS:  # a day trip: tomorrow, early enough to drive up
+        start = datetime.combine(now_local().date() + timedelta(days=1), time.fromisoformat(TRIP_START))
+        return start.strftime("%Y-%m-%dT%H:%M"), (start + timedelta(hours=TRIP_HOURS)).strftime("%Y-%m-%dT%H:%M")
     start = (now_local() + timedelta(hours=1)).replace(minute=0)
     return start.strftime("%Y-%m-%dT%H:%M"), (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
 
@@ -865,7 +904,8 @@ def create():
                     MAX_PARTY if data["max_players"] is None else data["max_players"] - 1 - data["extra_players"])
             reserve, error = read_reservations(form, room)
         if error is None:
-            event_id = insert_event(data, reserve)
+            ride = read_ride(form, data["sport"])
+            event_id = insert_event(data, reserve, ride)
             posted, skipped = 1, 0
             for week in range(1, repeat):  # the same practice every week after the first
                 starts = from_db(data["starts_at"]) + timedelta(weeks=week)
@@ -873,7 +913,7 @@ def create():
                 if not (exists_in_seattle(starts) and exists_in_seattle(ends)):
                     skipped += 1  # that week's clock time doesn't exist (clocks jump ahead in March)
                     continue
-                insert_event(dict(data, starts_at=to_db(starts), ends_at=to_db(ends)))
+                insert_event(dict(data, starts_at=to_db(starts), ends_at=to_db(ends)), ride=ride)
                 posted += 1
             announce_new_game(get_event(event_id))  # friends and the club's people (the first week only)
             if club is not None:
@@ -883,8 +923,9 @@ def create():
                 if skipped:
                     flash("One week was skipped: clocks jump ahead that night, so that time doesn't exist.", "info")
             else:
-                flash(created_message(data["is_private"], reserve, "Your game is up!" if posted == 1 else
-                                      f"Your game is up, every {from_db(data['starts_at']).strftime('%A')} for "
+                thing = "trip" if data["sport"] in TRIP_SPORTS else "game"
+                flash(created_message(data["is_private"], reserve, f"Your {thing} is up!" if posted == 1 else
+                                      f"Your {thing} is up, every {from_db(data['starts_at']).strftime('%A')} for "
                                       f"{posted} weeks!"), "celebrate")
                 if skipped:
                     flash("One week was skipped: clocks jump ahead that night, so that time doesn't exist.", "info")
@@ -894,10 +935,10 @@ def create():
     elif request.args.get("again", type=int):
         form = play_again_form(request.args.get("again", type=int))
     else:
-        starts, ends = default_times()
+        sport = request.args.get("sport", "") or (club["sport"] if club else "")
+        starts, ends = default_times(sport)
         form = MultiDict({"starts_at": starts, "ends_at": ends, "skill_level": "All levels",
-                          "password": suggested_password(),
-                          "sport": request.args.get("sport", "") or (club["sport"] if club else ""),
+                          "password": suggested_password(), "sport": sport,
                           # "Post a game here" on a spot on Play's map
                           "location": request.args.get("location", "") if request.args.get("location") in LOCATION_COORDS else ""})
     return render_template("events/form.html", form=form, event=None, club=club, friends=friends_of(g.user["id"]),
@@ -1034,6 +1075,10 @@ def edit(event_id):
                 return render_template("events/form.html", form=form, event=get_event(event_id), min_start="")
             if data["starts_at"] != event["starts_at"]:  # a reminder for the old time doesn't cover the new one
                 db.execute("UPDATE rsvps SET reminder_sent = 0 WHERE event_id = ?", (event_id,))
+            was, now_is = default_reminder(event["sport"]), default_reminder(data["sport"])
+            if was != now_is:  # it became a ski trip (or stopped being one): the usual reminder changes with it
+                db.execute("UPDATE rsvps SET remind_minutes = ? WHERE event_id = ? AND remind_minutes = ?",
+                           (now_is, event_id, was))
             if data["members_only"] and not event["members_only"]:  # now members-only: outsiders are out
                 left_out = drop_non_members(event)
             else:
@@ -1334,7 +1379,7 @@ def detail(event_id):
     me = g.user["id"]
     inside = can_see_inside(event)
     attendees = get_db().execute(
-        """SELECT u.id, u.full_name, u.grad_year, u.avatar_updated, r.team
+        """SELECT u.id, u.full_name, u.grad_year, u.avatar_updated, r.team, r.ride, r.ride_seats
            FROM rsvps r JOIN users u ON u.id = r.user_id
            WHERE r.event_id = ? AND (u.suspended = 0 OR u.id = ?) ORDER BY r.created_at""",  # suspended: hidden
         (event_id, me),
@@ -1346,7 +1391,7 @@ def detail(event_id):
         counts = team_counts(event_id)
         teams = {team: {"players": [p for p in attendees if p["team"] == team], "count": counts[team],
                         "held": held_spots(event_id, team=team)} for team in (1, 2)}
-    my_rsvp = get_db().execute("SELECT remind_minutes FROM rsvps WHERE event_id = ? AND user_id = ?",
+    my_rsvp = get_db().execute("SELECT remind_minutes, ride, ride_seats FROM rsvps WHERE event_id = ? AND user_id = ?",
                                (event_id, me)).fetchone()
     # The "put it on your home screen" card: only on the first game they ever joined (Home has it too).
     first_game = get_db().execute("SELECT event_id FROM rsvps WHERE user_id = ? ORDER BY created_at, event_id LIMIT 1",
@@ -1354,7 +1399,8 @@ def detail(event_id):
     return render_template("events/detail.html", event=event, attendees=attendees, inside=inside,
                            manage=can_manage(event),
                            first_game=bool(first_game) and first_game["event_id"] == event_id,
-                           my_reminder=my_rsvp["remind_minutes"] if my_rsvp else None, remind_choices=REMIND_CHOICES,
+                           my_reminder=my_rsvp["remind_minutes"] if my_rsvp else None, remind_choices=remind_choices(event["sport"]),
+                           my_ride=my_rsvp if my_rsvp and event["sport"] in TRIP_SPORTS else None,
                            ended=from_db(event["ends_at"]) < now_local(),
                            share_url=public_url("events.detail", event_id=event_id),
                            blocked=is_blocked_between(me, event["host_id"]),
@@ -1455,8 +1501,8 @@ def try_join(event, password=None, team=None):
     # same moment can't both take the last spot. Spots held for other invited friends don't count as open.
     # OR IGNORE: a double tap (or two tabs) must not crash on the one-RSVP-per-person rule.
     cur = db.execute(
-        f"""INSERT OR IGNORE INTO rsvps (event_id, user_id, created_at, team)
-            SELECT e.id, :me, :now, :team FROM events e
+        f"""INSERT OR IGNORE INTO rsvps (event_id, user_id, created_at, team, remind_minutes)
+            SELECT e.id, :me, :now, :team, :remind FROM events e
             WHERE e.id = :id AND e.cancelled = 0 AND (e.max_players IS NULL OR
                   e.extra_players + (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id)
                   + ({HELD} - (SELECT COUNT(*) FROM invites o WHERE o.event_id = e.id AND o.guest_id = :me
@@ -1465,7 +1511,8 @@ def try_join(event, password=None, team=None):
                    (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id AND r.team = :team)
                    + (SELECT COUNT(*) FROM invites t WHERE t.event_id = e.id AND t.team = :team AND t.guest_id != :me
                       AND t.status = 'pending' AND t.expires_at > :hold_now) < e.team_size)""",
-        {"me": me, "id": event["id"], "now": to_db(now_local()), "hold_now": now_param(), "team": team})
+        {"me": me, "id": event["id"], "now": to_db(now_local()), "hold_now": now_param(), "team": team,
+         "remind": default_reminder(event["sport"])})
     if not cur.rowcount:
         db.commit()
         if db.execute("SELECT 1 FROM rsvps WHERE event_id = ? AND user_id = ?", (event["id"], me)).fetchone():
@@ -1493,6 +1540,8 @@ def join(event_id):
         if clash:
             flash(f"Heads up: this overlaps with “{event_title(clash)}” ({fmt_clock(clash['starts_at'])}), "
                   "which you're also going to.", "info")
+    if joined and event["sport"] in TRIP_SPORTS:  # next: how are you getting there?
+        return redirect(url_for("events.detail", event_id=event_id, _anchor="ride"))
     if request.form.get("next") and (joined or not event["is_private"]):  # joined from a feed card: stay there
         return redirect(safe_next(request.form["next"]))
     return redirect(url_for("events.detail", event_id=event_id))
@@ -1575,14 +1624,30 @@ def calendar_file(event_id):
 @bp.route("/events/<int:event_id>/reminder", methods=("POST",))
 @login_required
 def set_reminder(event_id):
-    """Each player picks when their reminder email comes: 1 hour or 30 min before, or none."""
+    """Each player picks when their reminder email comes: 1 hour or 30 min before (a trip: the evening before), or none."""
     minutes = request.form.get("remind", type=int)
-    if minutes not in REMIND_CHOICES:
+    if minutes not in remind_choices(get_event(event_id)["sport"]):
         abort(400)
     get_db().execute("UPDATE rsvps SET remind_minutes = ? WHERE event_id = ? AND user_id = ?",
                      (minutes, event_id, g.user["id"]))
     get_db().commit()
     return redirect(url_for("events.detail", event_id=event_id))
+
+
+@bp.route("/events/<int:event_id>/ride", methods=("POST",))
+@login_required
+def set_ride(event_id):
+    """Everyone going to a ski trip says how they're getting there: driving (with seats for others), need a ride,
+    or meeting there."""
+    event = get_event(event_id)
+    ride, seats = read_ride(request.form, event["sport"])
+    if not ride:
+        abort(400)
+    if not event["cancelled"] and not game_over(event):
+        get_db().execute("UPDATE rsvps SET ride = ?, ride_seats = ? WHERE event_id = ? AND user_id = ?",
+                         (ride, seats, event_id, g.user["id"]))
+        get_db().commit()
+    return redirect(url_for("events.detail", event_id=event_id, _anchor="ride"))
 
 
 @bp.route("/events/<int:event_id>/leave", methods=("POST",))

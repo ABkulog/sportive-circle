@@ -115,6 +115,8 @@ ADDED_COLUMNS = [
     ("events", "team_size", "INTEGER"),
     ("rsvps", "team", "INTEGER"),
     ("rsvps", "remind_minutes", "INTEGER NOT NULL DEFAULT 60"),
+    ("rsvps", "ride", "TEXT NOT NULL DEFAULT ''"),  # a ski trip: driving / need / meet, and a driver's free seats
+    ("rsvps", "ride_seats", "INTEGER NOT NULL DEFAULT 0"),
     ("invites", "note", "TEXT NOT NULL DEFAULT ''"),
     ("events", "open_to", "TEXT NOT NULL DEFAULT 'everyone'"),
     ("clubs", "logo_updated", "TEXT"),
