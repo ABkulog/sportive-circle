@@ -16,6 +16,19 @@
   {% endif %}
 {% endblock %}
 {% block content %}
+{# A weekly game: one tap for all its weeks. Once you're in one, for the rest of them. #}
+{% macro every_week() %}
+  {% set this_too = join_weeks|selectattr('id', 'equalto', event.id)|list %}
+  {% if join_weeks and (not this_too or join_weeks|length > 1) %}
+    <form method="post" action="{{ url_for('events.join_weeks', event_id=event.id) }}" {% if join_confirm(event) and not event.i_am_going %}data-confirm="{{ join_confirm(event) }}"{% endif %}>
+      {{ csrf_field() }}<button class="btn btn-ghost btn-block">
+        {%- if this_too %}Join every week ({{ join_weeks|length }} games)
+        {%- elif join_weeks|length == 1 %}Join {{ join_weeks[0].starts_at|when }} too
+        {%- else %}Join the other {{ join_weeks|length }} weeks{% endif %}</button>
+      {% if join_weeks|length > 1 %}<p class="hint">Until {{ (join_weeks[-1].starts_at|when).split(' · ')[0] }}. You can leave any week.</p>{% endif %}
+    </form>
+  {% endif %}
+{% endmacro %}
 {% set left = spots_left(event) %}
 {% set is_host = event.host_id == g.user.id %}
 <a class="back-link" href="{{ url_for('events.feed') }}" data-back>← Back</a>
@@ -108,6 +121,7 @@
       {% elif event.i_am_going %}
         <span class="going-pill">You're going</span>
       {% endif %}
+      {% if event.i_am_going %}{{ every_week() }}{% endif %}
       {% if event.i_am_going %}
         {# Bringing friends is the next thing to do, so it's right here: one link for anyone (it signs up friends
            who aren't on the app and puts them in), and the in-app picker for friends who are. #}
@@ -209,6 +223,7 @@
           <a class="btn btn-ghost btn-block" href="{{ url_for('parties.party_up', event_id=event.id) }}">Join + reserve spots for friends</a>
         {% endif %}
       {% endif %}
+      {% if not event.i_am_going and not invite %}{{ every_week() }}{% endif %}
       {% if can_send_to_friends(event) %}
         <a class="btn btn-ghost btn-block send-friends" href="{{ url_for('parties.send_to_friends', event_id=event.id) }}">Send to friends</a>
       {% endif %}
@@ -239,6 +254,13 @@
         </form>
       {% endif %}
     </nav>
+
+    {% if event.i_am_going and my_weeks|length > 1 %}
+      <form method="post" action="{{ url_for('events.leave_weeks', event_id=event.id) }}" class="cancel-event"
+            data-confirm="Leave all {{ my_weeks|length }} weeks you're in?">
+        {{ csrf_field() }}<button class="link-button">Leave every week</button>
+      </form>
+    {% endif %}
 
     {# 3. The map, one tap away #}
     {% if place and place.lat %}

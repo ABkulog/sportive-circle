@@ -1,5 +1,6 @@
 import re
 import sqlite3
+from datetime import datetime
 
 from flask import current_app, g
 
@@ -138,6 +139,7 @@ ADDED_COLUMNS = [
     ("users", "texts_card_done", "INTEGER NOT NULL DEFAULT 0"),  # 1 = closed the "New: texts" card on Home
     ("users", "texts_announced_at", "TEXT"),                     # when tools/announce_texts.py emailed them
     ("direct_messages", "event_id", "INTEGER REFERENCES events(id) ON DELETE SET NULL"),
+    ("events", "series_id", "INTEGER"),  # a weekly game: its first week's id, on every week ("Join every week")
     ("users", "sms_stopped_at", "TEXT"),  # when Twilio said they replied STOP (Settings → Texts explains)
 ]
 
@@ -167,7 +169,27 @@ def init_db():
     if db.execute("PRAGMA user_version").fetchone()[0] < 4:  # version 4 = no "🆕 X just joined" posts: every UW
         db.execute("DELETE FROM club_posts WHERE body LIKE '🆕 %'")  # club is listed now, so they mean nothing
         db.execute("PRAGMA user_version = 4")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_events_series ON events(series_id)")
+    if db.execute("PRAGMA user_version").fetchone()[0] < 5:  # version 5 = weekly games know their other weeks
+        link_weekly_games(db)
+        db.execute("PRAGMA user_version = 5")
     db.commit()
+
+
+def link_weekly_games(db):
+    """Weekly games made before events had a series_id: the same game by the same host, posted in the same moment,
+    whole weeks apart at the same clock time."""
+    groups = {}
+    for row in db.execute("""SELECT id, host_id, title, sport, location, club_id, starts_at, created_at FROM events
+                             WHERE series_id IS NULL ORDER BY id""").fetchall():
+        starts, made = datetime.fromisoformat(row[6]), datetime.fromisoformat(row[7])
+        batches = groups.setdefault((*tuple(row)[1:6], starts.weekday(), starts.time()), [])
+        if batches and abs((made - batches[-1][-1][1]).total_seconds()) <= 5:
+            batches[-1].append((row[0], made))
+        else:
+            batches.append([(row[0], made)])
+    for weeks in (weeks for batches in groups.values() for weeks in batches if len(weeks) > 1):
+        db.executemany("UPDATE events SET series_id = ? WHERE id = ?", [(weeks[0][0], week[0]) for week in weeks])
 
 
 def count_series_weeks(db):
