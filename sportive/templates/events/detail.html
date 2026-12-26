@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar, icon, install_tip, ride_field %}
 {% block title %}{{ event_title(event) }}{% endblock %}
-{# A members-only game's place is for members, players and invited friends (the club page hides it too). #}
-{% set place_hidden = event.members_only and not inside %}
+{# A private or members-only game's place is for the people inside (its card and the club page hide it too). #}
+{% set place_hidden = not can_see_place(event) %}
 {% set place = none if place_hidden else event_place(event) %}
 {% block head %}
   {% if place and place.lat %}
@@ -44,7 +44,7 @@
       {{ event.starts_at|when }} – {% if same_day(event.starts_at, event.ends_at) %}{{ event.ends_at|clock }}{% else %}{{ event.ends_at|when }}{% endif %}
       {% if not ended and not event.cancelled %}<span class="rel">({{ event.starts_at|relative }})</span>{% endif %}
     </dd></div>
-    <div><dt>Where</dt><dd>{% if place_hidden %}<span class="muted">Members see the place</span>{% else %}{{ event.location }}
+    <div><dt>Where</dt><dd>{% if place_hidden %}<span class="muted">{{ "Place shown once you're in" if event.is_private else "Members see the place" }}</span>{% else %}{{ event.location }}
       {% set tip = place_tip(event.sport, event.location) %}{% if tip %}<small class="muted place-tip">{{ tip }}</small>{% endif %}{% endif %}</dd></div>
     <div><dt>Host</dt><dd>{% if event.host_verified %}<a class="person" href="{{ url_for('profile.view', user_id=event.host_id) }}">{{ avatar(event.host_id, event.host_name, event.host_avatar, 28) }}{{ event.host_name }}</a>
       {%- else %}<span class="person muted">{{ event.host_name }}</span>{% endif %}</dd></div>
