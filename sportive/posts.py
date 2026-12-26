@@ -17,7 +17,7 @@ from werkzeug.datastructures import MultiDict
 
 from .auth import login_required, safe_next
 from .clubs import MEMBER_ROLES, can_post_as, clubs_of, poster_clubs
-from .constants import LOCATIONS, OFF_CAMPUS, ONLINE, SPORTS, sport_mark
+from .constants import LOCATIONS, OFF_CAMPUS, ONLINE, SPORTS, TRIP_SPORTS, sport_mark
 from .db import get_db, user_sports
 from .events import (MEMBERS_ONLY_FOR_MEMBERS, NOT_BLOCKED, insert_event, posting_too_fast, query_events,
                      read_event_form)
@@ -354,7 +354,7 @@ def place_phrase(location):
 
 def new_game_items(sports, before, limit):
     """Pickup games posted in the last few days that anyone could join, as feed items (kind 'new_game')."""
-    from .events import SHOWN_UNLESS_FULL, games_open_to_me
+    from .events import SHOWN_UNLESS_FULL, default_title, games_open_to_me
     from .timeutil import from_db, from_sqlite_utc
     now = now_local()
     params = {"now": to_db(now)}
@@ -369,7 +369,9 @@ def new_game_items(sports, before, limit):
         if at <= before:
             starts = from_db(e["starts_at"])
             items.append({"kind": "new_game", "at": at, "event": e,
-                          "line": f"New {SPORTS.get(e['sport'], '').lower()} game at "
+                          "line": f"New {default_title(e['sport'], e['location']).replace('Ski', 'ski', 1)} {day_word(starts, now)}"
+                                  if e["sport"] in TRIP_SPORTS else
+                                  f"New {SPORTS.get(e['sport'], '').lower()} game at "
                                   f"{place_phrase(e['location'])} {day_word(starts, now)}"})
     return items
 

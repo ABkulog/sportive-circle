@@ -127,6 +127,7 @@
       </div>
       <div class="event-meta">{{ e.location }}</div>
       <div class="badges">
+        {% set rides = ride_note(e) %}{% if rides %}<span class="badge badge-gold">{{ rides }}</span>{% endif %}
         {% if e.club_name %}<span class="badge badge-club">{{ e.club_name }}</span>{% endif %}
         {% if e.try_it %}<span class="badge badge-gold">New people welcome</span>{% endif %}
         {% if e.is_private %}<span class="badge">Private</span>{% endif %}
@@ -248,7 +249,7 @@
 
 {% macro place_check(sport='') %}
   {# The host checks the place is free, like anyone telling their group chat "let's play here". We don't check. #}
-  <p class="place-check" role="note">
+  <p class="place-check" role="note" data-place-check>
     <strong>Heads up: check you can use the <span data-place-space>{{ SPORT_SPACE.get(sport, 'place') if sport else 'place' }}</span> then.</strong>
     It could be booked or closed. We don't reserve places.
   </p>
@@ -256,6 +257,22 @@
   <div class="whats-on" data-whats-on data-url="{{ url_for('placecheck.place_check') }}" aria-live="polite" hidden></div>
 {% endmacro %}
 
+
+{% macro ride_field(ride='', seats=3, required=False) %}
+  {# "Getting there" on a ski trip: three pills, and how many seats if you're driving (CSS shows it only then) #}
+  <div class="ride-pick">
+    <div class="choice-pills">
+      {% for key, label in RIDES.items() %}
+        <label class="choice-pill"><input type="radio" name="ride" value="{{ key }}" {% if required %}required{% endif %} {% if ride == key %}checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <label class="ride-seats">Free seats
+      <select name="ride_seats">
+        {% for n in range(1, MAX_RIDE_SEATS + 1) %}<option value="{{ n }}" {% if seats|string == n|string %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        <option value="0" {% if seats|string == '0' %}selected{% endif %}>None, car's full</option>
+      </select></label>
+  </div>
+{% endmacro %}
 
 {% macro spot_field(form) %}
   {# Off campus only (spot.js shows it when "Off campus" is picked): exactly where, so people can get there. #}

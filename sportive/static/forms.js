@@ -185,6 +185,43 @@
   });
   // A host who sets their own end time keeps that length for the next start change.
   ends.addEventListener("change", () => { length = gap(); });
+  // A ski trip is a day out: picking the sport suggests tomorrow 7 AM to 5 PM, asks how you're getting there, and
+  // hides "Right now". Picking another sport puts the times back. Times the host typed are never changed.
+  const rulesElement = document.getElementById("sport-rules");
+  const rules = rulesElement ? JSON.parse(rulesElement.textContent) : {};
+  const sport = form.querySelector('select[name="sport"]');
+  const rideField = form.querySelector("[data-ride-field]");
+  const tripNow = () => (rules[sport.value] || {}).trip;
+  const regular = tripNow() ? null : [starts.value, ends.value];
+  let typedTimes = form.hasAttribute("data-event-id") || Boolean(form.dataset.errorField);
+  [starts, ends].forEach((input) => input.addEventListener("input", () => { typedTimes = true; }));
+  function showTrip() {
+    const trip = Boolean(tripNow());
+    form.querySelectorAll("[data-start-quick], [data-place-check]").forEach((part) => { part.hidden = trip; });
+    if (!rideField) return;
+    rideField.hidden = !trip;
+    rideField.querySelectorAll("input, select").forEach((input) => {
+      input.disabled = !trip;
+      if (input.type === "radio") input.required = trip;
+    });
+  }
+  let wasTrip = Boolean(tripNow());
+  sport.addEventListener("change", () => {
+    const trip = tripNow();
+    if (!typedTimes && Boolean(trip) !== wasTrip) {
+      if (trip) {
+        const tomorrow = new Date(Date.parse(form.dataset.today + "T00:00Z") + 24 * HOUR).toISOString().slice(0, 10);
+        starts.value = `${tomorrow}T${trip.start}`;
+        write(ends, read(starts) + trip.hours * HOUR);
+      } else if (regular) [starts.value, ends.value] = regular;
+      else write(ends, read(starts) + HOUR);
+      length = gap();
+      ends.min = starts.value;
+    }
+    wasTrip = Boolean(trip);
+    showTrip();
+  });
+  showTrip();
   if (starts.value) ends.min = starts.value;
 })();
 

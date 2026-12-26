@@ -9,7 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import (auth, backups, digest, textutil, uwrec, clubs, db, events, feedback, mail, moderation, notifications, pages, parties, placecheck, placehours, posts, profile,
                phones, reminders, settings, sms, social, stats, unsubscribe, search, cleanup)
-from .constants import (SPORT_SPACE, DEFAULT_PLAYERS, LOCATIONS, OPEN_TO, OPEN_TO_BADGE, OPEN_TO_LABELS, PLACE_TIPS, SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS,
+from .constants import (RIDES, MAX_RIDE_SEATS, TRIP_HOURS, TRIP_SPORTS, TRIP_START, SPORT_SPACE, DEFAULT_PLAYERS, LOCATIONS, OPEN_TO, OPEN_TO_BADGE, OPEN_TO_LABELS, PLACE_TIPS, SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS,
                         MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS)
 from .photos import MAX_UPLOAD_MB
 from .timeutil import fmt_ago, fmt_clock, fmt_full, fmt_relative, fmt_when, now_local, same_day, to_db
@@ -156,6 +156,7 @@ def _add_template_helpers(app):
         SPORT_RULES={key: {"label": label, "locations": SPORT_LOCATIONS[key],
                            "teams": SPORT_TEAM_SIZES.get(key, []), "default": DEFAULT_PLAYERS.get(key, 10),
                            "space": SPORT_SPACE.get(key, "place"),
+                           "trip": {"start": TRIP_START, "hours": TRIP_HOURS} if key in TRIP_SPORTS else None,
                            "tips": {place: tip for (sport, place), tip in PLACE_TIPS.items() if sport == key}}
                      for key, label in SPORTS.items()},
         place_tip=lambda sport, place: PLACE_TIPS.get((sport, place)),
@@ -165,7 +166,8 @@ def _add_template_helpers(app):
         spots_left=events.spots_left, event_title=events.event_title, place_map=events.place_map, event_place=events.event_place, same_day=same_day,
         can_quick_join=events.can_quick_join, can_party_up=parties.can_party_up,
         can_send_to_friends=parties.can_send_to_friends, join_confirm=events.join_confirm,
-        invite_link=parties.invite_link,
+        invite_link=parties.invite_link, ride_note=events.ride_note, RIDES=RIDES, MAX_RIDE_SEATS=MAX_RIDE_SEATS,
+        TRIP_SPORTS=TRIP_SPORTS,
         OPEN_TO=OPEN_TO, OPEN_TO_LABELS=OPEN_TO_LABELS, OPEN_TO_BADGE=OPEN_TO_BADGE,
         OPEN_SPOT_CHOICES=events.OPEN_SPOT_CHOICES, now_db=lambda: to_db(now_local()),
         # menu counters
