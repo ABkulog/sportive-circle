@@ -69,6 +69,7 @@ def resolve_target(target_type, target_id):
 
     Only things the reporter can actually see can be reported.
     """
+    from .posts import MEMBERS_SEE  # (posts.py imports this module)
     db = get_db()
     me = g.user["id"]
     if target_type == "user":
@@ -100,17 +101,20 @@ def resolve_target(target_type, target_id):
                 "back": url_for("social.event_chat", event_id=message["event_id"])}
     if target_type == "reply":
         reply = db.execute(
-            """SELECT r.*, u.full_name FROM post_replies r JOIN users u ON u.id = r.author_id
-               WHERE r.id = ? AND r.author_id != ? AND u.suspended = 0""", (target_id, me)).fetchone()
+            f"""SELECT r.*, u.full_name FROM post_replies r JOIN users u ON u.id = r.author_id
+                  JOIN posts p ON p.id = r.post_id
+                WHERE r.id = :id AND r.author_id != :me AND u.suspended = 0 AND {MEMBERS_SEE}""",
+            {"id": target_id, "me": me}).fetchone()  # (a members-only post's replies: only for its members)
         if reply is None:
             abort(404)
         return {"user_id": reply["author_id"], "name": reply["full_name"], "snapshot": reply["body"],
                 "what": f"a reply by {reply['full_name']}", "back": url_for("posts.view", post_id=reply["post_id"])}
     if target_type == "post":
         post = db.execute(
-            """SELECT p.*, u.full_name, (SELECT COUNT(*) FROM post_photos ph WHERE ph.post_id = p.id) AS photo_count
-               FROM posts p JOIN users u ON u.id = p.author_id
-               WHERE p.id = ? AND p.author_id != ? AND u.suspended = 0""", (target_id, me)).fetchone()
+            f"""SELECT p.*, u.full_name, (SELECT COUNT(*) FROM post_photos ph WHERE ph.post_id = p.id) AS photo_count
+                FROM posts p JOIN users u ON u.id = p.author_id
+                WHERE p.id = :id AND p.author_id != :me AND u.suspended = 0 AND {MEMBERS_SEE}""",
+            {"id": target_id, "me": me}).fetchone()  # (this page quotes the post: members-only ones only to members)
         if post is None:
             abort(404)
         photos = f"[{post['photo_count']} photo{'s' if post['photo_count'] != 1 else ''}]" if post["photo_count"] else ""

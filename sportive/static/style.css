@@ -1008,7 +1008,7 @@ button.link-button { min-height: 36px; }
   100% { transform: scale(1) rotate(0); }
 }
 @keyframes bell-count-pop { from { transform: scale(0); } to { transform: scale(1); } }
-.phone-row { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr); gap: 8px; }
+.phone-row { display: grid; grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); gap: 8px; align-items: end; }
 .phone-row select { width: auto; }
 
 /* "Put it on your home screen" tip on Home (iPhone Safari only) */
@@ -2079,6 +2079,10 @@ html, body { overflow-x: clip; }
 .claim-ways { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .claim-ways legend { font-weight: 600; margin-bottom: 4px; }
 .claim-ways .choice { display: flex; gap: 8px; align-items: flex-start; }
+.claim-ways .choice input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; }
+.claim-ways:has([value="email"]:checked) .claim-where { display: none; } /* only asked for Instagram or Discord */
+.composer:has([name="members_only"]:checked) .composer-hint { display: none; } /* "everyone who plays it sees it": not this one */
+.claim-panel > summary.claim-again { padding: 8px 0; font-size: .9rem; }
 .claim-code { font-size: 1.1rem; font-weight: 700; letter-spacing: .05em; }
 
 /* Club page: its links as a row of pills under the description (no About tab). */

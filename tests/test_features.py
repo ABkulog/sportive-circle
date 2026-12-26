@@ -893,6 +893,20 @@ def post_update(world, officer, text):
     world.person(officer).client.post("/clubs/updates", data={"club": club_id(world, "UW Spikeball Club"), "body": text})
 
 
+@given(parsers.parse('"{officer}" posts a members-only event for "{club}"'))
+def post_members_event(world, officer, club):
+    number = club_id(world, club)
+    world.person(officer).client.post(f"/events/new?club={number}", data=event_data(
+        title="Secret practice", sport="spikeball", location="The Quad", is_private="members", club=str(number)))
+
+
+@when(parsers.parse('"{name}" opens the club event'))
+def open_club_event(world, name):
+    event = world.db("SELECT id FROM events WHERE club_id IS NOT NULL")[0][0]
+    client = world.person(name).client
+    world.saw(client.get(f"/events/{event}"), client)
+
+
 @when(parsers.parse('"{name}" opens Club updates'))
 def open_club_updates(world, name):
     world.person(name).client.get("/clubs/updates")

@@ -8,6 +8,7 @@
   const rules = JSON.parse(rulesElement.textContent);
   const sport = form.querySelector('select[name="sport"]');
   const location = form.querySelector('select[name="location"]');
+  if (!location) return;  // the feed's New post sheet tags a sport but has no place to pick
   const placeholder = location.options[0];
   const everyPlace = Array.from(location.options).slice(1).map((option) => option.value);
   const players = form.querySelector("[data-players]");
