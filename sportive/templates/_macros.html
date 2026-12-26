@@ -125,7 +125,7 @@
       <div class="event-meta">
         {{ e.starts_at|when }} <span class="dot">·</span> <span class="rel">{{ e.starts_at|relative }}</span>
       </div>
-      <div class="event-meta">{{ e.location }}</div>
+      <div class="event-meta">{{ e.location if can_see_place(e) else "Place shown once you're in" }}</div>
       <div class="badges">
         {% set rides = ride_note(e) %}{% if rides %}<span class="badge badge-gold">{{ rides }}</span>{% endif %}
         {% if e.club_name %}<span class="badge badge-club">{{ e.club_name }}</span>{% endif %}
