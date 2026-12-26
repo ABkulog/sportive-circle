@@ -164,7 +164,7 @@ def _add_template_helpers(app):
         whats_on=placecheck.whats_on,
         # events
         spots_left=events.spots_left, event_title=events.event_title, place_map=events.place_map, event_place=events.event_place, same_day=same_day,
-        can_quick_join=events.can_quick_join, can_party_up=parties.can_party_up,
+        can_quick_join=events.can_quick_join, can_see_place=events.can_see_place, can_party_up=parties.can_party_up,
         can_send_to_friends=parties.can_send_to_friends, join_confirm=events.join_confirm,
         invite_link=parties.invite_link, ride_note=events.ride_note, RIDES=RIDES, MAX_RIDE_SEATS=MAX_RIDE_SEATS,
         TRIP_SPORTS=TRIP_SPORTS,

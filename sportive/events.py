@@ -118,6 +118,14 @@ def can_see_inside(event):
     return not event["is_private"] and (not event["members_only"] or event["i_am_member"])
 
 
+def can_see_place(event):
+    """Where a private or members-only game is, for lists and its page: only the people inside (and a club's
+    officers, who run its events). Everyone else sees "Place shown once you're in"."""
+    if not (event["is_private"] or event["members_only"]):
+        return True
+    return g.get("user") is not None and (can_see_inside(event) or bool(event["club_id"] and can_manage(event)))
+
+
 # SQL twin of can_see_inside, for lists of games (e.g. what someone is hosting, on their profile).
 INSIDE_VISIBLE = """(e.host_id = :me
     OR EXISTS (SELECT 1 FROM rsvps v WHERE v.event_id = e.id AND v.user_id = :me)
@@ -172,9 +180,12 @@ def can_quick_join(event):
 
 def event_title(event):
     """Need-players posts show a live count ("Need 2 more for Soccer") instead of the saved title."""
-    if not event["is_quick"]:
-        return event["title"]
     sport = SPORTS[event["sport"]]
+    if not event["is_quick"]:
+        if event["is_private"] and event["title"] == default_title(event["sport"], event["location"]):
+            # "Tennis at the IMA" was filled in for the host, and a private game's place isn't for everyone
+            return "Ski trip" if event["sport"] in TRIP_SPORTS else f"Private {sport} game"
+        return event["title"]
     if event["cancelled"] or from_db(event["ends_at"]) < now_local():
         return f"{sport} pickup game"
     if event["is_private"]:
@@ -607,6 +618,7 @@ def feed():
     where.append(f"({IS_FULL_SQL} AND NOT {IS_MINE_SQL})" if filters["scope"] == "full" else SHOWN_UNLESS_FULL)
     if filters["location"] in LOCATIONS:
         where.append("e.location = :location")
+        where.append(f"(e.is_private = 0 OR {IS_MINE_SQL})")  # the filter mustn't give away a private game's place
         params["location"] = filters["location"]
     if filters["skill"] in SKILL_LEVELS:
         # "All levels" games welcome every level, so they match any level someone picks.
