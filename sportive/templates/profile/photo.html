@@ -3,44 +3,28 @@
 {% block title %}Profile picture{% endblock %}
 {% block content %}
 <div class="card form-card center">
-  {% if first_time %}
-    <p class="step-label">Step {{ "4 of 4" if sms_available() else "3 of 3" }} · last one</p>
-    <h1>Add a profile picture</h1>
-    <p class="muted">Use a clear photo of your face.</p>
-  {% else %}
-    <h1>Profile picture</h1>
-  {% endif %}
+  <h1>{{ 'Profile picture' if g.user.avatar_updated else 'Add a photo' }}</h1>
+  {% if not g.user.avatar_updated %}<p class="muted">Use a clear photo of your face.</p>{% endif %}
 
   <form method="post" enctype="multipart/form-data" class="form photo-form">
-    {{ csrf_field() }}
+    {{ csrf_field() }}<input type="hidden" name="next" value="{{ after }}">
     <label class="photo-picker">
       <span class="photo-preview" id="photo-preview">
         {% if g.user.avatar_updated %}{{ avatar(g.user.id, g.user.full_name, g.user.avatar_updated, 150) }}{% else %}{{ icon('camera') }}{% endif %}
       </span>
       <span class="btn btn-ghost">Choose a photo</span>
-      <input type="file" name="photo" id="photo-input" accept="image/*" class="file-input" {% if first_time %}required{% endif %}>
+      <input type="file" name="photo" id="photo-input" accept="image/*" class="file-input" {% if not g.user.avatar_updated %}required{% endif %}>
     </label>
     <button class="btn btn-block">Save</button>
   </form>
 
-  {% if first_time %}
-    <form method="post" action="{{ url_for('profile.photo_skip') }}" data-dialog="later-dialog">
-      {{ csrf_field() }}<button class="btn btn-ghost">Add later</button>
+  <div class="photo-extra">
+    <a class="btn btn-ghost" href="{{ after }}">Back</a>
+    {% if g.user.avatar_updated %}
+    <form method="post" action="{{ url_for('profile.photo_remove') }}" data-confirm="Remove your profile picture?">
+      {{ csrf_field() }}<button class="btn btn-danger-ghost">Remove photo</button>
     </form>
-    <dialog id="later-dialog" class="popup" aria-labelledby="later-title">
-      <h2 id="later-title">No problem</h2>
-      <p>You can add one anytime from your profile.</p>
-      <button type="button" class="btn btn-block" data-dialog-continue>Continue</button>
-    </dialog>
-  {% else %}
-    <div class="photo-extra">
-      <a class="btn btn-ghost" href="{{ url_for('profile.view', user_id=g.user.id) }}">Back</a>
-      {% if g.user.avatar_updated %}
-      <form method="post" action="{{ url_for('profile.photo_remove') }}" data-confirm="Remove your profile picture?">
-        {{ csrf_field() }}<button class="btn btn-danger-ghost">Remove photo</button>
-      </form>
-      {% endif %}
-    </div>
-  {% endif %}
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

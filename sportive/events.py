@@ -595,7 +595,8 @@ def feed():
 
     my_sports = user_sports(g.user["id"])
     filters = {key: request.args.get(key, "") for key in ("scope", "sport", "location", "skill", "when", "open")}
-    if filters["scope"] not in ("interests", "all", "full"):
+    picked_scope = filters["scope"] in ("interests", "all", "full")
+    if not picked_scope:
         filters["scope"] = "interests" if my_sports else "all"
     # Values from an old or hand-edited link that aren't real choices are ignored, not counted as filters.
     for key, choices in (("sport", SPORTS), ("location", LOCATIONS), ("skill", SKILL_LEVELS),
@@ -607,13 +608,20 @@ def feed():
     where = ["e.cancelled = 0", "e.ends_at >= :now", NOT_BLOCKED, games_open_to_me(), MEMBERS_ONLY_FOR_MEMBERS]
     params = {"now": to_db(now)}
 
+    nothing_in_mine = False  # opened Play and my sports have no games: every game shows instead of an empty page
     if filters["sport"] in SPORTS:
         where.append("e.sport = :sport")
         params["sport"] = filters["sport"]
     elif filters["scope"] == "interests" and my_sports:
         names = [f":s{i}" for i in range(len(my_sports))]
-        where.append(f"e.sport IN ({', '.join(names)})")
-        params.update({f"s{i}": sport for i, sport in enumerate(my_sports)})
+        mine = f"e.sport IN ({', '.join(names)})"
+        mine_params = {f"s{i}": sport for i, sport in enumerate(my_sports)}
+        if not picked_scope and not query_events([*where, SHOWN_UNLESS_FULL, mine], {**params, **mine_params}, limit=1):
+            nothing_in_mine = True
+            filters["scope"] = "all"
+        else:
+            where.append(mine)
+            params.update(mine_params)
     # Full games (reserved spots count) are hidden except in the "Full" tab. Your own games always show.
     where.append(f"({IS_FULL_SQL} AND NOT {IS_MINE_SQL})" if filters["scope"] == "full" else SHOWN_UNLESS_FULL)
     if filters["location"] in LOCATIONS:
@@ -678,7 +686,7 @@ def feed():
     celebrate_progress(g.user["id"])
     mark_seen("need_players")
     return render_template("events/feed.html", events=events, need_players=need_players,
-                           filters=filters, my_sports=my_sports, up_next=up_next[0] if up_next else None,
+                           filters=filters, my_sports=my_sports, nothing_in_mine=nothing_in_mine, up_next=up_next[0] if up_next else None,
                            month_name=now.strftime("%B"), more_page=more_page, capped=capped,
                            top_dawgs=top_dawgs(now=now, viewer=g.user["id"]), top_dawgs_from=TOP_DAWGS_SHOW_FROM,
                            texts_card=show_texts_card(),
@@ -951,12 +959,15 @@ def create():
         starts, ends = default_times(sport)
         form = MultiDict({"starts_at": starts, "ends_at": ends, "skill_level": "All levels",
                           "password": suggested_password(), "sport": sport,
+                          # "Start a weekly game" on Play: a quarter of weeks, already picked
+                          "repeat": WEEKLY_GAME_WEEKS if request.args.get("weekly") else 1,
                           # "Post a game here" on a spot on Play's map
                           "location": request.args.get("location", "") if request.args.get("location") in LOCATION_COORDS else ""})
-    return render_template("events/form.html", form=form, event=None, club=club, friends=friends_of(g.user["id"]),
+    return render_template("events/form.html", form=form, event=None, club=club, weekly=bool(request.args.get("weekly")), friends=friends_of(g.user["id"]),
                            min_start=now_local().strftime("%Y-%m-%dT%H:%M"))
 
 
+WEEKLY_GAME_WEEKS = 10  # what "Start a weekly game" picks: a UW quarter of classes
 MAX_REPEAT_WEEKS = 12  # about a quarter of weekly games or practices
 
 

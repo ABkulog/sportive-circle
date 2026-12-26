@@ -227,7 +227,7 @@ def enter_code(world, code):
     world.saw(world.client.post("/verify", data={"code": code}, follow_redirects=True), world.client)
 
 
-@when(parsers.parse('they tap "Add later"'))
+@when(parsers.parse('they tap "Not now" on the photo'))
 def add_later(world):
     world.saw(world.client.post("/profile/photo/skip", follow_redirects=True), world.client)
 
@@ -671,9 +671,10 @@ def logged_in(world):
         assert session.get("user_id")
 
 
-@then("they are asked to add a profile picture")
-def asked_for_photo(world):
-    assert world.client.get("/").headers["Location"].endswith("/profile/photo")
+@then("they land on Play with nothing else to fill in")
+def lands_on_play(world):
+    page = world.client.get("/")
+    assert page.status_code == 200 and b"New game" in page.data
 
 
 @then("they can open the feed")

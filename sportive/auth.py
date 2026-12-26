@@ -248,7 +248,7 @@ def start_verification(email, session_key="pending_email"):
 
 # ----------------------------------------------------------------- sign up
 
-def validate_signup(full_name, email, password, password2, grad_year, birth_date):
+def validate_signup(full_name, email, password, grad_year, birth_date):
     domains = current_app.config["ALLOWED_EMAIL_DOMAINS"]
     if not full_name:
         return "Full name cannot be empty."
@@ -265,7 +265,7 @@ def validate_signup(full_name, email, password, password2, grad_year, birth_date
     local = email.split("@")[0]
     if "+" in local:  # netid+2@uw.edu reaches the same inbox, so it would allow a second account
         return "Please use your plain UW email (netid@uw.edu), without a +tag."
-    problem = password_problem(password, password2)
+    problem = password_problem(password, password)  # one box: the eye button shows what they typed
     if problem:
         return problem
     if grad_year and (not is_number(grad_year) or not 1950 <= int(grad_year) <= now_local().year + 8):
@@ -330,10 +330,9 @@ def signup():
         full_name = person_name(form.get("full_name"))
         email = form.get("email", "").strip().lower()
         password = form.get("password", "")
-        password2 = form.get("password2", "")
         grad_year = form.get("grad_year", "").strip()
         birth_date = form.get("birth_date", "").strip()
-        error = validate_signup(full_name, email, password, password2, grad_year, birth_date)
+        error = validate_signup(full_name, email, password, grad_year, birth_date)
         db = get_db()
         if error is None:
             # One sign-up for this email at a time, until its code is saved: a double tap waits here, then finds
@@ -401,28 +400,24 @@ def signup():
 
 @bp.route("/signup/sports", methods=("GET", "POST"))
 def signup_sports():
-    """Sign-up step 2: which sports they play (optional) and the look, then on to the code."""
+    """Sign-up step 2: which sports they play and whether players can find them by sport (both optional), then
+    the code. The look and the clubs to suggest are in Settings and Edit profile."""
     email = session.get("pending_email")
     user = email and get_db().execute("SELECT id FROM users WHERE email = ? AND verified = 0",
                                       (email,)).fetchone()
     if not user:
         return redirect(url_for("auth.signup"))
-    from .settings import THEMES  # imported here: settings.py imports this module
     if request.method == "POST":
-        theme = request.form.get("theme") if request.form.get("theme") in THEMES else "light"
         set_user_sports(user["id"], [s for s in request.form.getlist("sports") if s in SPORTS])
-        from .clubs import CLUB_SHOW  # imported here: clubs.py imports this module
-        show = request.form.get("club_show") if request.form.get("club_show") in CLUB_SHOW else ""
-        get_db().execute("UPDATE users SET theme = ?, club_show = ? WHERE id = ?", (theme, show, user["id"]))
+        get_db().execute("UPDATE users SET show_in_sports = ? WHERE id = ?",
+                         (1 if request.form.get("show_in_sports") else 0, user["id"]))
         get_db().commit()
-        session["theme"] = theme  # the code page already looks the way they picked
         from .sms import sms_available  # imported here: sms.py is small, but keep auth.py's imports light
         return redirect(url_for("auth.signup_texts" if sms_available() else "auth.verify"))
     chosen = [row[0] for row in get_db().execute("SELECT sport FROM user_sports WHERE user_id = ?", (user["id"],))]
-    from .clubs import CLUB_SHOW
-    show = get_db().execute("SELECT club_show FROM users WHERE id = ?", (user["id"],)).fetchone()[0]
-    return render_template("auth/signup_sports.html", form=MultiDict([("sports", s) for s in chosen]),
-                           theme=session.get("theme", "light"), CLUB_SHOW=CLUB_SHOW, club_show=show)
+    listed = get_db().execute("SELECT show_in_sports FROM users WHERE id = ?", (user["id"],)).fetchone()[0]
+    return render_template("auth/signup_sports.html", form=MultiDict([("sports", s) for s in chosen]
+                                                                     + [("show_in_sports", "1" if listed else "")]))
 
 
 @bp.route("/signup/texts", methods=("GET", "POST"))
@@ -520,9 +515,8 @@ def verify():
             start_markers(user["id"])
             club_signup = session.get("club_signup")  # (log_in starts a new session)
             if club_signup:
-                # No photo step and no sports: the bell reminds them, and their club comes first.
+                # No sports step: the bell reminds them, and their club comes first.
                 from .notifications import notify  # imported here: notifications.py imports this module
-                db.execute("UPDATE users SET photo_skipped = 1 WHERE id = ?", (user["id"],))
                 notify(user["id"], "account", "Your profile can wait: add a photo and your sports when you have a minute.",
                        url_for("profile.edit"), key="tip:photo")
             db.commit()

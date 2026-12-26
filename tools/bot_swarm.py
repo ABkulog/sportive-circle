@@ -69,7 +69,7 @@ class Bot:
 
     def signup(self):
         self.call("post", "/signup", data={"full_name": self.name, "email": self.email, "password": PASSWORD,
-                                           "password2": PASSWORD, "birth_date": "2005-03-01", "grad_year": "2028"})
+                                           "birth_date": "2005-03-01", "grad_year": "2028"})
         self.call("post", "/signup/sports", data={"sports": random.sample(SPORTS, 3)})
         self.call("post", "/signup/texts", data={"phone": ""})  # skips texts
         with self.app.app_context():

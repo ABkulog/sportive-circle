@@ -58,32 +58,16 @@ def clean_social(key, value):
         return handle + "/"
     return handle
 
-# Pages you can still open before adding a profile picture.
-ALLOWED_WITHOUT_PHOTO = {"auth.signup_number", "profile.photo_upload", "profile.photo_skip", "profile.photo", "profile.delete_account",
-                         "auth.logout", "how_it_works", "faq", "robots", "sitemap", "parties.open_invite_link", "privacy", "terms", "flyer", "flyer_qr", "static", "favicon", "touch_icon",
-                         "touch_icon_precomposed"}
-
-
-@bp.before_app_request
-def require_profile_picture():
-    """New accounts see the photo step once, so people know who they're meeting at the court.
-    "Add later" is remembered: nobody gets asked again on every page or every login."""
-    if g.get("user") is not None and not g.user["avatar_updated"] and not g.user["photo_skipped"] \
-            and request.endpoint not in ALLOWED_WITHOUT_PHOTO:
-        if request.method == "GET" and request.path != "/":
-            session["after_photo"] = request.full_path  # e.g. a shared event link; go there afterwards
-        return redirect(url_for("profile.photo_upload"))
-
-
 @bp.route("/profile/photo", methods=("GET", "POST"))
 @login_required
 def photo_upload():
-    first_time = not g.user["avatar_updated"] and not g.user["photo_skipped"]  # the sign-up step
+    """Your picture. ?next= is where to go afterwards: the game that asked for it (events/detail.html)."""
+    after = safe_next(request.values["next"]) if request.values.get("next") else \
+        url_for("profile.view", user_id=g.user["id"])
     if request.method == "POST":
         upload = request.files.get("photo")
-        if (upload is None or not upload.filename) and not first_time:
-            # Saved without picking a new photo: keep the current one and go back to the profile.
-            return redirect(url_for("profile.view", user_id=g.user["id"]))
+        if (upload is None or not upload.filename) and g.user["avatar_updated"]:
+            return redirect(after)  # saved without picking a new photo: keep the current one
         if upload is None or not upload.filename:
             flash("Choose a photo first.", "error")
         else:
@@ -100,18 +84,15 @@ def photo_upload():
                 db.execute("DELETE FROM notices WHERE user_id = ? AND kind = 'account' AND url = ?",
                            (g.user["id"], url_for("profile.photo_upload")))  # the photo reminder is done
                 db.commit()
-                if first_time:
-                    flash("Looking good. You're all set!", "celebrate")
-                    return redirect(after_sign_up())
-                flash("Photo updated.", "success")
-                return redirect(url_for("profile.view", user_id=g.user["id"]))
-    return render_template("profile/photo.html", first_time=first_time)
+                flash("Photo updated." if g.user["avatar_updated"] else "Photo added.", "success")
+                return redirect(after)
+    return render_template("profile/photo.html", after=after)
 
 
 @bp.route("/profile/photo/remove", methods=("POST",))
 @login_required
 def photo_remove():
-    """Remove your photo. You won't be sent back to the "add a photo" step."""
+    """Remove your photo. Games won't ask you to add one."""
     db = get_db()
     db.execute("DELETE FROM avatars WHERE user_id = ?", (g.user["id"],))
     db.execute("UPDATE users SET avatar_updated = NULL, photo_skipped = 1 WHERE id = ?", (g.user["id"],))
@@ -123,30 +104,15 @@ def photo_remove():
 @bp.route("/profile/photo/skip", methods=("POST",))
 @login_required
 def photo_skip():
-    """'Add later': the page already said "No problem" in a pop-up. Remembered, so they aren't asked again."""
-    if g.user["avatar_updated"] or g.user["photo_skipped"]:  # not the sign-up step any more (an old tab)
-        return redirect(url_for("profile.view", user_id=g.user["id"]))
+    """"Not now" on the "Add a photo" card (on the first game someone is in). Remembered, so no game asks again."""
     db = get_db()
-    db.execute("UPDATE users SET photo_skipped = 1 WHERE id = ?", (g.user["id"],))
-    # One reminder in the bell, instead of a banner on every page.
-    notify(g.user["id"], "account", "Add a profile photo so people know who they're playing with.",
-           url_for("profile.photo_upload"), key="tip:photo")
-    db.commit()
-    return redirect(after_sign_up())
-
-
-def after_sign_up():
-    """The last sign-up step is done: the one-time "You're in!" screen (home screen), then where they were going."""
-    destination = session.pop("after_photo", None)
-    return url_for("profile.welcome", next=safe_next(destination.rstrip("?")) if destination else url_for("events.feed"))
-
-
-@bp.route("/welcome")
-@login_required
-def welcome():
-    """"You're in!": how to put the app on the home screen (iPhone: the two taps; Android: one button). app.js
-    skips straight on where that isn't possible (laptops, in-app browsers, already installed)."""
-    return render_template("profile/welcome.html", next=safe_next(request.args.get("next", "")))
+    if not g.user["avatar_updated"] and not g.user["photo_skipped"]:  # (not twice, from an old tab)
+        db.execute("UPDATE users SET photo_skipped = 1 WHERE id = ?", (g.user["id"],))
+        # One reminder in the bell, instead of a card on every game.
+        notify(g.user["id"], "account", "Add a profile photo so people know who they're playing with.",
+               url_for("profile.photo_upload"), key="tip:photo")
+        db.commit()
+    return redirect(safe_next(request.form.get("next", "")))
 
 
 @bp.route("/u/<int:user_id>/photo")
@@ -323,13 +289,15 @@ def edit_sports():
             db.execute("UPDATE users SET instagram = :instagram, snapchat = :snapchat, tiktok = :tiktok,"
                        " x_handle = :x_handle, linkedin = :linkedin WHERE id = :id", {**socials, "id": me["id"]})
             set_user_sports(me["id"], [s for s in form.getlist("sports") if s in SPORTS])
-            db.execute("UPDATE users SET club_show = ? WHERE id = ?",
-                       (form.get("club_show") if form.get("club_show") in CLUB_SHOW else "", me["id"]))
+            db.execute("UPDATE users SET club_show = ?, show_in_sports = ? WHERE id = ?",
+                       (form.get("club_show") if form.get("club_show") in CLUB_SHOW else "",
+                        1 if form.get("show_in_sports") else 0, me["id"]))
             db.commit()
             flash("Profile saved.", "success")
             return redirect(url_for("profile.view", user_id=me["id"]))
     else:
-        form = MultiDict([(key, me[key]) for key in PERSON_SOCIALS] + [("sports", s) for s in user_sports(me["id"])])
+        form = MultiDict([(key, me[key]) for key in PERSON_SOCIALS] + [("sports", s) for s in user_sports(me["id"])]
+                         + [("show_in_sports", "1" if me["show_in_sports"] else "")])
     return render_template("profile/edit_sports.html", form=form, CLUB_SHOW=CLUB_SHOW,
                            club_show=form.get("club_show", me["club_show"]),
                            socials={key: PERSON_SOCIAL_RULES[key][0] for key in PERSON_SOCIALS})

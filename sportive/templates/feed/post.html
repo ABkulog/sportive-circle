@@ -13,7 +13,7 @@
     {% for r in replies %}
       <li class="reply" id="reply-{{ r.id }}">
         {% if r.club_id %}
-          <a href="{{ url_for('clubs.view', club_id=r.club_id) }}">{{ club_logo(r, 32, logo=r.club_logo or '', club_id=r.club_id, sport=r.club_sport) }}</a>
+          <a href="{{ url_for('clubs.view', club_id=r.club_id) }}">{{ club_logo(r, 32, logo=r.club_logo or '', club_id=r.club_id) }}</a>
         {% else %}
           <a href="{{ url_for('profile.view', user_id=r.author_id) }}">{{ avatar(r.author_id, r.full_name, r.avatar_updated, 32) }}</a>
         {% endif %}

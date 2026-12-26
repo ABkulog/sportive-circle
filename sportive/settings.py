@@ -64,6 +64,19 @@ def friend_games():
     return redirect(url_for("settings.home"))
 
 
+@bp.route("/settings/sport-games", methods=("POST",))
+@login_required
+def sport_games():
+    """'New basketball game' emails, at most one a day (on unless you switch them off)."""
+    on = 1 if request.form.get("email_sport_games") else 0
+    db = get_db()
+    db.execute("UPDATE users SET email_sport_games = ? WHERE id = ?", (on, g.user["id"]))
+    db.commit()
+    flash("You'll get an email when there's a new game in your sports." if on else
+          "No more emails about new games in your sports.", "success")
+    return redirect(url_for("settings.home"))
+
+
 @bp.route("/settings/weekly", methods=("POST",))
 @login_required
 def weekly():

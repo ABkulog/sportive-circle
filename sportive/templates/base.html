@@ -30,7 +30,7 @@
   <meta name="twitter:card" content="summary_large_image">
   {% block head %}{% endblock %}
 </head>
-{% set app_nav = g.user and (g.user.avatar_updated or g.user.photo_skipped) %}
+{% set app_nav = g.user %}
 {% set ep = request.endpoint or '' %}
 {% set nav_badges = tab_badges() if app_nav else {} %}
 {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
@@ -55,14 +55,6 @@
         <nav class="top-icons" aria-label="Shortcuts">
           {% set bell = bell_count() %}<a class="bell-link" href="{{ url_for('notifications.bell') }}" aria-label="Notifications{% if bell %}, {{ bell }} new{% endif %}" title="Notifications">{{ icon('bell') }}{% if bell %}<span class="count-dot">{{ badge_text(bell) }}</span>{% endif %}</a>
           <a href="{{ url_for('social.inbox') }}" aria-label="Messages{% if nav_badges.messages %}, {{ nav_badges.messages }} new{% endif %}" title="Messages">{{ icon('send') }}{% if nav_badges.messages %}<span class="count-dot">{{ badge_text(nav_badges.messages) }}</span>{% endif %}</a>
-        </nav>
-      {% elif g.user %}
-        {# Still setting up (no profile picture yet). #}
-        <nav class="nav">
-          <a href="{{ url_for('how_it_works') }}">How it works</a>
-          <form method="post" action="{{ url_for('auth.logout') }}" data-confirm="Log out of Sportive Circle?">
-            {{ csrf_field() }}<button class="link-button">Log out</button>
-          </form>
         </nav>
       {% else %}
         <nav class="nav">

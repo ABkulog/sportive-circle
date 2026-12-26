@@ -28,12 +28,8 @@
       <input name="full_name" value="{{ form.get('full_name', '') }}" autocomplete="name" required></label>
     <label class="field"><span>UW email</span>
       <input name="email" type="email" value="{{ form.get('email', '') }}" placeholder="netid@uw.edu" autocomplete="email" required></label>
-    <div class="row row-pair">
-      <label class="field"><span>Password</span>
-        <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
-      <label class="field"><span>Password (again)</span>
-        <input name="password2" type="password" minlength="8" autocomplete="new-password" required></label>
-    </div>
+    <label class="field"><span>Password <em>(at least 8 characters)</em></span>
+      <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
     <div class="row row-pair">
       <label class="field"><span>Date of birth</span>
         <input name="birth_date" type="date" max="{{ latest_birth_date }}" value="{{ form.get('birth_date', '') }}" required></label>

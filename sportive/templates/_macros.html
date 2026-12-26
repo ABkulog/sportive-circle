@@ -17,6 +17,12 @@
   </fieldset>
 {% endmacro %}
 
+{# Off unless they say yes: other students find them in Search by the sports they picked (social.players_of) #}
+{% macro listed_toggle(form) %}
+  <label class="toggle" id="listed"><input type="checkbox" name="show_in_sports" value="1" {% if form.get('show_in_sports') %}checked{% endif %}>
+    <span>Let students find me by my sports <small class="muted">They see your name, photo and sports in Search</small></span></label>
+{% endmacro %}
+
 {# ---- Create / edit a game. forms.js shows each part only when it makes sense:
    data-show="public"  -> "Anyone can join" games      data-show="private" -> private games
    data-show="crowd"   -> public, regular games (Need players: "we have / we need")
@@ -174,14 +180,14 @@
   {%- endif -%}
 {% endmacro %}
 
-{% macro club_logo(club, size=44, logo=None, club_id=None, sport=None) %}
-  {# A club's logo if the officers added one, otherwise its sport's emoji in a circle. #}
+{% macro club_logo(club, size=44, logo=None, club_id=None) %}
+  {# A club's logo if the officers added one, otherwise the first letter of its name in a circle. #}
   {%- set version = logo if logo is not none else club.logo_updated -%}
   {%- if version -%}
     <img class="club-logo" src="{{ url_for('clubs.logo', club_id=club_id or club.id, v=version) }}" alt=""
          width="{{ size }}" height="{{ size }}" style="--size: {{ size }}px" loading="lazy">
   {%- else -%}
-    <span class="club-emoji" style="--size: {{ size }}px" aria-hidden="true">{{ SPORTS[sport or club.sport][:1] }}</span>
+    <span class="club-emoji" style="--size: {{ size }}px" aria-hidden="true">{{ (club.club_name or club.name)|initial }}</span>
   {%- endif -%}
 {% endmacro %}
 

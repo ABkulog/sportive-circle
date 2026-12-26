@@ -32,6 +32,7 @@ KINDS = [
     Kind("invites", "people", "Invites to games", "bell", "everyone"),
     Kind("game_updates", "calendar", "Changes to games you joined", "bell", "everyone"),
     Kind("friend_games", "plus", "New games from friends and your clubs", "bell", "everyone"),
+    Kind("sport_games", "plus", "New games in your sports", "bell", "everyone"),
     Kind("game_chat", "chat", "Your games' group chats", "bell", "everyone"),
     Kind("need_players", "people", "Need players posts for your sports", "bell", "everyone"),
     Kind("feed_posts", "home", "New posts in your sports on the feed", "home", "everyone"),
@@ -47,7 +48,7 @@ KINDS = [
 ]
 PLACE_NAMES = {"bell": "In the bell", "home": "On the Home tab", "messages": "On the Messages tab", "friends": "On the Profile tab",
                "clubs": "On the Profile tab", "admin": "On the Profile tab"}
-NOTICE_KINDS = ("invites", "game_updates", "friend_games", "account", "club_review", "post_activity")  # saved as notices (the rest are counted)
+NOTICE_KINDS = ("invites", "game_updates", "friend_games", "sport_games", "account", "club_review", "post_activity")  # saved as notices (the rest are counted)
 NOTICE_DAYS = 30  # the bell shows notices from the last month
 KIND_BY_KEY = {kind.key: kind for kind in KINDS}
 TABS = ("home", "clubs", "profile", "messages", "friends", "admin")

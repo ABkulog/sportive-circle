@@ -1,4 +1,4 @@
-"""One-click unsubscribe for the optional emails (the Monday email, "Maya posted a game", reminders).
+"""One-click unsubscribe for the optional emails (the Monday email, "Maya posted a game", new games in your sports, reminders).
 
 Every such email carries a link (and the List-Unsubscribe headers Gmail and Yahoo ask bulk senders for) that turns
 that one kind off without logging in: the link itself, signed with the app's secret, says whose and which.
@@ -15,6 +15,7 @@ bp = Blueprint("unsubscribe", __name__)
 KINDS = {
     "digest": ("weekly_digest", "the Monday email of games (and news about Sportive Circle)"),
     "friend_games": ("email_friend_games", "emails when friends or your clubs post a game"),
+    "sport_games": ("email_sport_games", "emails about new games in your sports"),
     "reminders": ("email_reminders", "game reminder emails"),
 }
 

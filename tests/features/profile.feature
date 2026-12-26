@@ -2,10 +2,10 @@ Feature: Profiles
   People can see who they're playing with, and control what others see.
 
   @FR-PROF-1
-  Scenario: New Huskies can add a photo later
+  Scenario: New Huskies can skip the photo
     When someone signs up with the email "dubs@uw.edu"
     And they enter the code that was emailed to "dubs@uw.edu"
-    And they tap "Add later"
+    And they tap "Not now" on the photo
     Then they can open the feed
 
   @FR-PROF-2

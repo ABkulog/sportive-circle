@@ -12,7 +12,7 @@ Feature: Accounts
     When someone signs up with the email "dubs@uw.edu"
     And they enter the code that was emailed to "dubs@uw.edu"
     Then they are logged in
-    And they are asked to add a profile picture
+    And they land on Play with nothing else to fill in
 
   @FR-AUTH-2
   Scenario: A wrong code doesn't work

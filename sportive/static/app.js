@@ -108,22 +108,6 @@
     link.href = path;
   }
 
-  // <form data-dialog="id">: show that <dialog> first (e.g. "No problem!" after "Add later"); its
-  // button sends the form. Without JavaScript the form just sends right away.
-  document.querySelectorAll("form[data-dialog]").forEach((form) => {
-    const dialog = document.getElementById(form.dataset.dialog);
-    if (!dialog || typeof dialog.showModal !== "function") return;
-    form.addEventListener("submit", (event) => {
-      if (form.dataset.dialogShown) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      dialog.showModal();
-    }, true);
-    dialog.querySelectorAll("[data-dialog-continue]").forEach((button) => {
-      button.addEventListener("click", () => { form.dataset.dialogShown = "1"; dialog.close(); submitForm(form); });
-    });
-  });
-
   // <button data-countdown="42" data-countdown-text="Resend code in {s}s">: disabled and counting down,
   // then usable. (The server checks the same wait.)
   document.querySelectorAll("button[data-countdown]").forEach((button) => {
@@ -352,7 +336,6 @@
   const iPadOS = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;  // iPads say "Mac" in Safari
   const iosSafari = (/iPhone|iPad|iPod/.test(ua) || iPadOS) && /Safari/.test(ua)
     && !/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV|Snapchat/.test(ua);
-  const androidChrome = /Android/.test(ua) && /Chrome\//.test(ua) && !/; wv\)|Instagram|FBAN|FBAV|Snapchat/.test(ua);
   const installed = navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
   let installPrompt = null;
   const installListeners = [];
@@ -404,38 +387,6 @@
     if (installTip) installTip.hidden = true;
     store.set("installTipCloses", "2");
   });
-
-  // "You're in!" (right after sign-up): the steps for this phone, or straight on where it can't be done.
-  const welcome = document.querySelector("[data-welcome]");
-  if (welcome) {
-    const next = welcome.dataset.next || "/";
-    const addButton = welcome.querySelector("[data-welcome-add]");
-    const offerAndroid = () => { addButton.hidden = false; };
-    if (installed) {
-      location.replace(next);
-    } else if (iosSafari) {
-      welcome.querySelector("[data-welcome-ios]").hidden = false;
-    } else if (installPrompt) {
-      offerAndroid();
-    } else if (androidChrome) {
-      // Chrome may take a while to offer its one-tap install: show its menu steps now, the button when it comes.
-      welcome.querySelector("[data-welcome-android]").hidden = false;
-      installListeners.push(() => { welcome.querySelector("[data-welcome-android]").hidden = true; offerAndroid(); });
-    } else {
-      installListeners.push(offerAndroid);
-      setTimeout(() => { if (addButton.hidden) location.replace(next); }, 1500);  // nothing to offer here
-    }
-    addButton.addEventListener("click", async () => {
-      if (await install()) location.replace(next);
-    });
-    // "Maybe later" counts as closing the home-screen card: it doesn't pop up again on the very next page.
-    const later = welcome.querySelector("[data-welcome-later]");
-    if (later) later.addEventListener("click", () => {
-      const closes = Number(store.get("installTipCloses") || 0);
-      store.set("installTipCloses", String(Math.max(closes, 1)));
-      store.set("installTipClosedAt", String(Date.now()));
-    });
-  }
 
   // "⋯" menus (<details class="more-menu">, and a chat message's ⋯): Esc closes the open one and puts focus
   // back on its button.
