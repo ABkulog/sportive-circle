@@ -182,6 +182,11 @@ def hosts_tennis(world, host, n):
     host_game(world, host, sport="tennis", location="IMA South Tennis Courts", players=str(n), title="Doubles")
 
 
+@given(parsers.parse('"{name}" has no profile photo'))
+def no_photo(world, name):
+    world.db("UPDATE users SET avatar_updated = NULL WHERE id = ?", (world.person(name).id,))
+
+
 @given(parsers.parse('"{guest}" joins {host}\'s game'))
 @when(parsers.parse('"{guest}" joins {host}\'s game'))
 def joins_game(world, guest, host):

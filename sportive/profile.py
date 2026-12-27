@@ -104,14 +104,17 @@ def photo_remove():
 @bp.route("/profile/photo/skip", methods=("POST",))
 @login_required
 def photo_skip():
-    """"Not now" on the "Add a photo" card (on the first game someone is in). Remembered, so no game asks again."""
-    db = get_db()
-    if not g.user["avatar_updated"] and not g.user["photo_skipped"]:  # (not twice, from an old tab)
-        db.execute("UPDATE users SET photo_skipped = 1 WHERE id = ?", (g.user["id"],))
-        # One reminder in the bell, instead of a card on every game.
+    """"Not now" on the "Add a profile photo" card on a game's page: hidden for that game only (the next game you
+    join or host asks again, until you add one). The first time, one reminder goes in the bell too."""
+    event_id = request.form.get("event_id", type=int)
+    if event_id:
+        later = [i for i in session.get("photo_later", []) if i != event_id][-49:]  # (a cookie: keep it small)
+        session["photo_later"] = later + [event_id]
+    already = get_db().execute("SELECT 1 FROM notices WHERE user_id = ? AND key = 'tip:photo'", (g.user["id"],)).fetchone()
+    if not g.user["avatar_updated"] and not already:  # one reminder in the bell, ever: not one per game
         notify(g.user["id"], "account", "Add a profile photo so people know who they're playing with.",
                url_for("profile.photo_upload"), key="tip:photo")
-        db.commit()
+        get_db().commit()
     return redirect(safe_next(request.form.get("next", "")))
 
 
