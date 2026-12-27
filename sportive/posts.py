@@ -335,10 +335,18 @@ def feed():
                            min_start=now_local().strftime("%Y-%m-%dT%H:%M"),
                            as_club=request.args.get("as", type=int) or (post_event["club_id"] if post_event
                                                                          and post_event["club_id"] else None),
-                           post_event=post_event, member_roles=MEMBER_ROLES, club_picks=club_picks, people_picks=people_picks, week=week, others=others, thin=thin, paged=bool(before),
+                           post_event=post_event, member_roles=MEMBER_ROLES, club_picks=club_picks, people_picks=people_picks, week=week, others=others,
+                           story_clubs=story_clubs(g.user["id"]), thin=thin, paged=bool(before),
                            ski_season=now_local().month in SKI_SEASON_MONTHS,
                            can_open_sheet=bool(current_app.config.get("PEOPLE_POSTING", False) or post_event
                                                or poster_clubs(g.user["id"])))
+
+
+def story_clubs(me, limit=8):
+    """The clubs you're in or follow, for the circles at the top of Home."""
+    return get_db().execute(
+        """SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id
+           WHERE m.user_id = ? AND c.status = 'approved' ORDER BY fold(c.name) LIMIT ?""", (me, limit)).fetchall()
 
 
 THIN_FEED = 5  # fewer posts than this on Home: "Suggested for you" fills the space below them

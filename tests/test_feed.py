@@ -337,6 +337,59 @@ def test_nothing_in_your_sports_shows_whats_happening_in_others(accounts, client
     assert ">Coming up</h2>" in mine and ">What's happening</h2>" not in mine
 
 
+def test_game_cards_show_who_is_going_but_never_for_private_games(accounts, client, app):
+    """FR-FEED-43: a game's card shows up to 3 faces of who's going and "You, Maya going" (you first). A private
+    game shows nobody to outsiders, like its player list; someone you blocked never shows."""
+    from test_app import event_form, event_id_from
+    accounts.signup(email="maya@uw.edu", name="Maya Chen", sports=("basketball",))
+    open_game = event_id_from(client.post("/events/new", data=event_form(title="Open hoops")))
+    secret = event_id_from(client.post("/events/new", data=event_form(title="Secret hoops", is_private="1",
+                                                                       password="hoops-river-12")))
+    accounts.logout()
+    accounts.signup(email="jo@uw.edu", name="Jo Park", sports=("basketball",))
+    client.post(f"/events/{open_game}/join")
+    page = client.get("/?scope=all").data.decode()
+    def card(game):
+        start = page.index(f'id="game-{game}"')
+        return page[start:page.index('class="event-side"', start)]
+    assert 'class="faces"' in card(open_game) and "You, Maya going" in card(open_game)
+    assert 'class="faces"' not in card(secret) and "Maya" not in card(secret)
+    with app.app_context():
+        get_db().execute("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)",
+                         (user_id(app, "jo@uw.edu"), user_id(app, "maya@uw.edu"), to_db(now_local())))
+        get_db().commit()
+    page = client.get("/me/events").data.decode()
+    assert "You, Maya" not in page and "Maya going" not in page
+
+
+def test_home_has_story_circles_and_the_ski_button_stays(accounts, client, app, monkeypatch):
+    """FR-FEED-43: Home starts with circles like Instagram's stories: Tonight, This week, Mountain (ski season only)
+    and the clubs you follow, each one tap away. Not in a sport's channel. FR-SKI-1: in ski season Post a ski &
+    snowboard trip stays under Coming up even when there are games."""
+    import sportive.posts as posts
+    from datetime import datetime
+    accounts.signup(email="officer@uw.edu", sports=("snow",))
+    club = approved_club(app, "officer@uw.edu", name="Husky Ski & Board", sport="snow")
+    me = user_id(app, "officer@uw.edu")
+    with app.app_context():
+        get_db().execute("""INSERT INTO events (host_id, title, sport, location, starts_at, ends_at, skill_level,
+                            max_players) VALUES (?, 'Stevens day', 'snow', 'Stevens Pass', ?, ?, 'All levels', 4)""",
+                         (me, to_db(now_local() + timedelta(days=3)), to_db(now_local() + timedelta(days=3, hours=8))))
+        get_db().commit()
+    accounts.logout()
+    accounts.signup(email="fan@uw.edu", sports=("snow",))
+    client.post(f"/clubs/{club}/follow", data={"next": "/feed"})
+    monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+    page = client.get("/feed").data.decode()
+    row = page[page.index('class="story-row"'):page.index("</nav>", page.index('class="story-row"'))]
+    assert 'href="/?scope=all&amp;when=today"' in row and ">Tonight<" in row and ">This week<" in row
+    assert 'href="/?scope=all&amp;sport=snow"' in row and ">Mountain<" in row and "Husky Ski &amp; Board" in row
+    assert "Post a ski &amp; snowboard trip" in page
+    monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 7, 10, 12, 0))
+    summer = client.get("/feed").data.decode()
+    assert ">Mountain<" not in summer.split('class="story-row"')[1].split("</nav>")[0]
+    assert 'class="story-row"' not in client.get("/feed?sport=snow").data.decode()
+
 def test_ski_trips_come_first_in_coming_up_in_ski_season(accounts, client, app):
     """FR-FEED-41: in ski season a trip to the mountain is listed before a game that starts sooner."""
     from datetime import timedelta
