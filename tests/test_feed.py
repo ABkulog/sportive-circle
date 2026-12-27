@@ -329,3 +329,43 @@ def test_ski_trips_come_first_in_coming_up_in_ski_season(accounts, client, app):
     winter = now.month in posts.SKI_SEASON_MONTHS
     page = client.get("/feed").data.decode()
     assert (page.index("Stevens Saturday") < page.index("Soccer soon")) == winter
+
+
+def test_snow_falls_when_you_open_the_site_december_to_march(accounts, client, app, monkeypatch):
+    """FR-INFO-9: signed in, December to March, the page carries the snow (data-snow and snow.js, which shows it
+    once per visit and never with reduce motion). Not from April, and not for visitors."""
+    from datetime import datetime
+    import sportive
+    accounts.signup(sports=("snow",))
+    monkeypatch.setattr(sportive, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+    page = client.get("/feed").data.decode()
+    assert " data-snow>" in page and "/static/snow.js" in page
+    for month in (4, 7, 11):
+        monkeypatch.setattr(sportive, "now_local", lambda: datetime(2027, month, 10, 12, 0))
+        page = client.get("/feed").data.decode()
+        assert "data-snow" not in page and "snow.js" not in page
+    monkeypatch.setattr(sportive, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+    accounts.logout()
+    assert "snow.js" not in client.get("/").data.decode()
+    script = app.open_resource("static/snow.js").read().decode()
+    assert "prefers-reduced-motion" in script and "sessionStorage" in script and "pointer-events" not in script
+    css = app.open_resource("static/style.css").read().decode()
+    assert ".snowfall { position: fixed; inset: 0;" in css and "pointer-events: none" in css.split(".snowfall {")[1].split("}")[0]
+
+
+def test_suggested_letters_are_centered_and_the_ski_button_has_icons(accounts, client, app, monkeypatch):
+    """FR-INFO-10: the name under a suggestion has its own class, so the letter circle keeps its centering, and the
+    circles line up. FR-INFO-9: Post a ski & snowboard trip shows skis and a snowboard."""
+    import sportive.posts as posts
+    from datetime import datetime
+    accounts.signup(email="officer@uw.edu", sports=("snow",))
+    approved_club(app, "officer@uw.edu", name="Husky Ski & Board", sport="snow")
+    accounts.logout()
+    accounts.signup(email="new@uw.edu", sports=("snow",), photo=False)
+    monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+    page = client.get("/feed").data.decode()
+    assert re.search(r'<span class="club-emoji"[^>]*>H</span><span class="pick-name">Husky Ski &amp; Board</span>', page)
+    assert '<use href="#i-skis"/>' in page and '<use href="#i-snowboard"/>' in page
+    css = app.open_resource("static/style.css").read().decode()
+    assert ".pick a span {" not in css and ".pick a .pick-name {" in css
+    assert ".clubs-for-you .pick-row { align-items: flex-start; }" in css

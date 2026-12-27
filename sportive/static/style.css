@@ -1331,7 +1331,8 @@ html.keyboard-open .chat-composer { padding-bottom: 10px; }
 .pick-row::-webkit-scrollbar { display: none; }
 .pick { flex: none; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .pick a { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text); font-size: .82rem; font-weight: 600; }
-.pick a span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+/* only the name: the letter circle inside the link is a span too, and must keep its own centering */
+.pick a .pick-name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .pick form { margin: 0; }
 .feed-video { display: block; width: 100%; max-height: 560px; margin-top: 10px; border-radius: 12px; background: #000; }
 
@@ -2130,6 +2131,8 @@ html, body { overflow-x: clip; }
 .coming-up-empty p { margin: 4px 0 0; }
 .coming-up-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px !important; }
 .clubs-for-you .pick-row + .pick-row { margin-top: 14px; }
+/* every circle on one line, whatever the length of the name under it */
+.clubs-for-you .pick-row { align-items: flex-start; }
 
 /* sportivecircle.com/ski: the Instagram link for ski season */
 .ski-trips, .ski-mountains { margin-top: 20px; }
@@ -2140,3 +2143,10 @@ html, body { overflow-x: clip; }
 .ski-mountain-list { margin: 0; display: grid; gap: 12px; }
 .ski-mountain-list dt { font-weight: 700; }
 .ski-mountain-list dd { margin: 2px 0 0; font-size: .92rem; }
+
+/* A few seconds of falling snow when you open the site, December to March (snow.js). Never in the way of a tap. */
+.snowfall { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }
+/* "Post a ski & snowboard trip": a pair of skis and a snowboard, in the app's line-icon style */
+.btn-ski { display: inline-flex; align-items: center; gap: 6px; }
+.ski-icons { display: inline-flex; gap: 2px; }
+.ski-icons .icon { width: 24px; height: 24px; }

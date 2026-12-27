@@ -463,6 +463,9 @@ MAX_RIDE_SEATS = 7
 # in Home's "Coming up", and the empty Coming up card offers a ski trip.
 SKI_SEASON_MONTHS = (12, 1, 2, 3, 4)
 SKI_SPORT = "snow"
+# Snow on the site (a few seconds of falling snow when you open it): December to March, when it feels like snow
+# season in Seattle. Shorter than SKI_SEASON_MONTHS on purpose: no snow on the site in April.
+SNOW_MONTHS = (12, 1, 2, 3)
 
 # "Need players" quick posts: (minutes from now, label)
 QUICK_START_OPTIONS = [(0, "Right now"), (15, "In 15 min"), (30, "In 30 min"), (60, "In 1 hour"), (120, "In 2 hours")]
