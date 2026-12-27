@@ -14,7 +14,8 @@ from .clubs import featured_clubs
 from .constants import (DEFAULT_MAX_HOURS, DEFAULT_PLAYERS, LOCATION_COORDS, OFF_CAMPUS, OPEN_TO_GENDERS, OPEN_TO_LABELS, OPEN_TO_PHRASE,
                         STATED_GENDERS, LOCATIONS, QUICK_DURATIONS, QUICK_START_OPTIONS,
                         SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS, sport_mark,
-                        MAX_RIDE_SEATS, MOUNTAINS, RIDES, TRIP_HOURS, TRIP_SPORTS, TRIP_START)
+                        MAX_RIDE_SEATS, MOUNTAINS, PLACE_TIPS, RIDES, SKI_SEASON_MONTHS, SKI_SPORT, TRIP_HOURS, TRIP_SPORTS,
+                        TRIP_START)
 from .db import get_db, user_sports
 from .invites import (HELD, MAX_PARTY, count_wrong_password, held_spots, hold_minutes_left, hold_spots,
                       holds_for_others, invited_too_often, my_invite, now_param, pending_invites, requested_invites, team_counts, too_many_password_tries)
@@ -184,7 +185,7 @@ def event_title(event):
     if not event["is_quick"]:
         if event["is_private"] and event["title"] == default_title(event["sport"], event["location"]):
             # "Tennis at the IMA" was filled in for the host, and a private game's place isn't for everyone
-            return "Ski trip" if event["sport"] in TRIP_SPORTS else f"Private {sport} game"
+            return "Ski & snowboard trip" if event["sport"] in TRIP_SPORTS else f"Private {sport} game"
         return event["title"]
     if event["cancelled"] or from_db(event["ends_at"]) < now_local():
         return f"{sport} pickup game"
@@ -591,7 +592,8 @@ def celebrate_progress(user_id):
 @bp.route("/")
 def feed():
     if g.user is None:
-        return render_template("landing.html", clubs=featured_clubs(), games_this_week=games_played_this_week())
+        return render_template("landing.html", clubs=featured_clubs(), games_this_week=games_played_this_week(),
+                               ski_season=now_local().month in SKI_SEASON_MONTHS)
 
     my_sports = user_sports(g.user["id"])
     filters = {key: request.args.get(key, "") for key in ("scope", "sport", "location", "skill", "when", "open")}
@@ -689,7 +691,7 @@ def feed():
                            filters=filters, my_sports=my_sports, nothing_in_mine=nothing_in_mine, up_next=up_next[0] if up_next else None,
                            month_name=now.strftime("%B"), more_page=more_page, capped=capped,
                            top_dawgs=top_dawgs(now=now, viewer=g.user["id"]), top_dawgs_from=TOP_DAWGS_SHOW_FROM,
-                           texts_card=show_texts_card(),
+                           texts_card=show_texts_card(), ski_season=now.month in SKI_SEASON_MONTHS,
                            map_pins=game_pins(live_games(now), now), spot_pins=spot_pins(now))
 
 
@@ -826,7 +828,7 @@ def default_title(sport, location):
     """A name for games created without one: "Basketball at the IMA", "Soccer at Denny Field"."""
     if sport in TRIP_SPORTS:
         where = location[0].lower() + location[1:] if location.startswith("The ") else location
-        return "Ski trip" if location == OFF_CAMPUS else f"Ski trip to {where}"
+        return "Ski & snowboard trip" if location == OFF_CAMPUS else f"Ski & snowboard trip to {where}"
     place = location.split(" (")[0]
     place = {"IMA": "the IMA", "Online": "online"}.get(place, place)
     if place.startswith("The "):  # "at the HUB", "at the Quad"
@@ -874,6 +876,30 @@ def default_times(sport=""):
         return start.strftime("%Y-%m-%dT%H:%M"), (start + timedelta(hours=TRIP_HOURS)).strftime("%Y-%m-%dT%H:%M")
     start = (now_local() + timedelta(hours=1)).replace(minute=0)
     return start.strftime("%Y-%m-%dT%H:%M"), (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+
+
+SKI_PAGE_DAYS = 21  # trips shown on /ski: the next three weekends
+SKI_PAGE_TRIPS = 6
+
+
+@bp.route("/ski")
+def ski():
+    """sportivecircle.com/ski, the link in our Instagram bio for ski season: rides and crews to the mountain, for
+    skiing and snowboarding. Logged in, it's Play's Mountain chip. Logged out, one screen: the trips coming up
+    (mountain, day, seats left; never names or what hosts wrote), the drive and parking for each mountain, and one
+    button. Signing up from here picks Skiing / Snowboarding and lands on the trips."""
+    trips_page = url_for("events.feed", scope="all", sport=SKI_SPORT)
+    if g.user is not None:
+        return redirect(trips_page)
+    now = now_local()
+    trips = query_events(["e.sport = :sport", "e.cancelled = 0", "e.ends_at >= :now", "e.starts_at < :until",
+                          "e.is_private = 0", "e.members_only = 0", SHOWN_UNLESS_FULL],
+                         {"sport": SKI_SPORT, "now": to_db(now), "until": to_db(now + timedelta(days=SKI_PAGE_DAYS))},
+                         limit=SKI_PAGE_TRIPS)
+    mountains = [(place, PLACE_TIPS.get((SKI_SPORT, place), "")) for place in MOUNTAINS]
+    return render_template("events/ski.html", trips=trips, mountains=mountains,
+                           signup=url_for("auth.signup", sport=SKI_SPORT, next=trips_page),
+                           login=url_for("auth.login", next=trips_page))
 
 
 @bp.route("/events/new", methods=("GET", "POST"))

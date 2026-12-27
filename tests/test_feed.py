@@ -253,10 +253,10 @@ def test_paging_never_skips_posts_from_the_same_minute(accounts, client, app):
     assert sorted(map(int, seen)) == list(range(40))          # every one, once
 
 
-def test_home_starts_with_this_week_and_husky_news_comes_last(accounts, client, app, monkeypatch):
-    """FR-FEED-36: Home opened on varsity GoHuskies stories. It now starts with "This week": up to 3 games and club
-    practices in the next 7 days for your sports (open to you, not full, not private). In the main feed Husky news
-    comes after students' and clubs' posts; a sport's channel still mixes it in by time."""
+def test_home_starts_with_coming_up_and_has_no_news(accounts, client, app, monkeypatch):
+    """FR-FEED-36: Home starts with "Coming up": up to 4 games, trips and club practices in the next two weeks for
+    your sports (open to you, not full, not private). FR-FEED-41: no GoHuskies news on Home (Vince: "it looks like a
+    news feed"), unless HOME_NEWS is turned on."""
     from datetime import timedelta
     import sportive.news as news
     from sportive.timeutil import now_local, to_db
@@ -266,7 +266,7 @@ def test_home_starts_with_this_week_and_husky_news_comes_last(accounts, client, 
     now = now_local()
     with app.app_context():
         db = get_db()
-        for title, days in (("Soccer at Denny", 2), ("Next month soccer", 20)):
+        for title, days in (("Soccer at Denny", 2), ("Soccer in ten days", 10), ("Next month soccer", 20)):
             game = db.execute("""INSERT INTO events (host_id, title, sport, location, starts_at, ends_at, skill_level,
                                  max_players) VALUES (?, ?, 'soccer', 'Denny Field', ?, ?, 'All levels', 10)""",
                               (me, title, to_db(now + timedelta(days=days)),
@@ -274,11 +274,58 @@ def test_home_starts_with_this_week_and_husky_news_comes_last(accounts, client, 
             db.execute("INSERT INTO rsvps (event_id, user_id, created_at) VALUES (?, ?, ?)", (game, me, to_db(now)))
         db.commit()
     story = {"kind": "news", "at": to_db(now), "story": {"link": "https://gohuskies.com/x", "title": "Huskies win",
-             "sport": "soccer", "team": "Husky Men's Soccer", "summary": ""}}
+             "sport": "soccer", "team": "Husky Men's Soccer", "summary": ""}, "emoji": ""}
     monkeypatch.setattr(news, "feed_news", lambda *a, **k: [dict(story)])
     client.post("/posts/new", data={"body": "Anyone up for a kickabout", "sport": "soccer"})
     page = client.get("/feed").data.decode()
-    assert "This week" in page and "Soccer at Denny" in page and "Next month soccer" not in page
-    assert page.index("This week") < page.index("Anyone up for a kickabout")
-    if "Huskies win" in page:                                     # news is last in the main feed
-        assert page.index("Anyone up for a kickabout") < page.index("Huskies win")
+    assert "Coming up" in page and "Soccer at Denny" in page and "Soccer in ten days" in page
+    assert "Next month soccer" not in page and page.index("Coming up") < page.index("Anyone up for a kickabout")
+    assert "Huskies win" not in page and "Huskies win" not in client.get("/feed?sport=soccer").data.decode()
+    app.config["HOME_NEWS"] = True                                  # the switch brings it back, after posts
+    page = client.get("/feed").data.decode()
+    assert page.index("Anyone up for a kickabout") < page.index("Huskies win")
+
+
+def test_an_empty_home_offers_something_to_do(accounts, client, app, monkeypatch):
+    """FR-FEED-41: with nothing coming up, Home says so in one line with Post a game (and, in ski season, Post a
+    ski & snowboard trip), and "Suggested for you" (clubs and people who play your sports) fills the space."""
+    import sportive.posts as posts
+    from datetime import datetime
+    accounts.signup(email="officer@uw.edu", sports=("snow",))
+    approved_club(app, "officer@uw.edu", name="Husky Ski & Board", sport="snow")
+    accounts.logout()
+    accounts.signup(email="sam@uw.edu", name="Sam Okafor", sports=("snow",))
+    with app.app_context():
+        get_db().execute("UPDATE users SET show_in_sports = 1")
+        get_db().commit()
+    accounts.logout()
+    accounts.signup(email="new@uw.edu", sports=("snow",))
+    monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+    page = client.get("/feed").data.decode()
+    assert "Nothing in your sports in the next two weeks yet." in page and "Post a game" in page
+    assert "Post a ski &amp; snowboard trip" in page and 'href="/events/new?sport=snow"' in page
+    assert "Suggested for you" in page and "Husky Ski &amp; Board" in page and "Sam Okafor" in page
+    monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 7, 10, 12, 0))
+    assert "Post a ski &amp; snowboard trip" not in client.get("/feed").data.decode()   # not in summer
+
+
+def test_ski_trips_come_first_in_coming_up_in_ski_season(accounts, client, app):
+    """FR-FEED-41: in ski season a trip to the mountain is listed before a game that starts sooner."""
+    from datetime import timedelta
+    from sportive.timeutil import now_local, to_db
+    import sportive.posts as posts
+    accounts.signup(email="maya@uw.edu", sports=("snow", "soccer"))
+    me = user_id(app, "maya@uw.edu")
+    now = now_local()
+    with app.app_context():
+        db = get_db()
+        for title, sport, place, days in (("Soccer soon", "soccer", "Denny Field", 1),
+                                          ("Stevens Saturday", "snow", "Stevens Pass", 5)):
+            db.execute("""INSERT INTO events (host_id, title, sport, location, starts_at, ends_at, skill_level,
+                          max_players) VALUES (?, ?, ?, ?, ?, ?, 'All levels', 10)""",
+                       (me, title, sport, place, to_db(now + timedelta(days=days)),
+                        to_db(now + timedelta(days=days, hours=2))))
+        db.commit()
+    winter = now.month in posts.SKI_SEASON_MONTHS
+    page = client.get("/feed").data.decode()
+    assert (page.index("Stevens Saturday") < page.index("Soccer soon")) == winter

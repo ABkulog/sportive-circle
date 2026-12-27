@@ -9,7 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import (auth, backups, digest, textutil, uwrec, clubs, db, events, feedback, mail, moderation, notifications, pages, parties, placecheck, placehours, posts, profile,
                phones, reminders, settings, sms, social, stats, unsubscribe, search, cleanup)
-from .constants import (RIDES, MAX_RIDE_SEATS, TRIP_HOURS, TRIP_SPORTS, TRIP_START, SPORT_SPACE, DEFAULT_PLAYERS, LOCATIONS, OPEN_TO, OPEN_TO_BADGE, OPEN_TO_LABELS, PLACE_TIPS, SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS,
+from .constants import (SKI_SPORT, RIDES, MAX_RIDE_SEATS, TRIP_HOURS, TRIP_SPORTS, TRIP_START, SPORT_SPACE, DEFAULT_PLAYERS, LOCATIONS, OPEN_TO, OPEN_TO_BADGE, OPEN_TO_LABELS, PLACE_TIPS, SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS,
                         MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS)
 from .photos import MAX_UPLOAD_MB
 from .timeutil import fmt_ago, fmt_clock, fmt_full, fmt_relative, fmt_when, now_local, same_day, to_db
@@ -82,6 +82,9 @@ def create_app(test_config=None):
         # Students' own posts on the feed (text, photos, polls). Off until the app has enough people for a feed to
         # feel alive; clubs still post, and a host can still post their game. PEOPLE_POSTING=1 turns it back on.
         PEOPLE_POSTING=(_setting("PEOPLE_POSTING") or "0") == "1",
+        # Husky news (GoHuskies.com headlines about UW's varsity teams) on Home. Off: Home is about what students
+        # can play, not varsity results, and over breaks it turned Home into a news page. HOME_NEWS=1 brings it back.
+        HOME_NEWS=(_setting("HOME_NEWS") or "0") == "1",
         REMINDER_LOOP=(_setting("REMINDER_LOOP") or ("1" if os.environ.get("RENDER_EXTERNAL_URL") else "0")) == "1",
     )
     if test_config:
@@ -168,6 +171,7 @@ def _add_template_helpers(app):
         can_send_to_friends=parties.can_send_to_friends, join_confirm=events.join_confirm,
         invite_link=parties.invite_link, ride_note=events.ride_note, RIDES=RIDES, MAX_RIDE_SEATS=MAX_RIDE_SEATS,
         TRIP_SPORTS=TRIP_SPORTS,
+        SKI_SPORT=SKI_SPORT,
         OPEN_TO=OPEN_TO, OPEN_TO_LABELS=OPEN_TO_LABELS, OPEN_TO_BADGE=OPEN_TO_BADGE,
         OPEN_SPOT_CHOICES=events.OPEN_SPOT_CHOICES, now_db=lambda: to_db(now_local()),
         # menu counters

@@ -72,6 +72,10 @@
 <form method="get" class="feed-chips" aria-label="Filter games">
   <a class="chip {% if all_on %}is-on{% endif %}" href="{{ url_for('events.feed', scope='all', when=filters.when or None) }}" {% if all_on %}aria-current="page"{% endif %}>All</a>
   {% if my_sports %}<a class="chip {% if mine_on %}is-on{% endif %}" href="{{ url_for('events.feed', scope='interests', when=filters.when or None) }}" {% if mine_on %}aria-current="page"{% endif %}>My sports</a>{% endif %}
+  {% if ski_season %}{# in ski season, trips to the mountain are one tap away (skiing and snowboarding) #}
+    {% set mountain_on = filters.sport == SKI_SPORT %}
+    <a class="chip {% if mountain_on %}is-on{% endif %}" href="{{ url_for('events.feed', scope='all') if mountain_on else url_for('events.feed', scope='all', sport=SKI_SPORT, when=filters.when or None) }}" {% if mountain_on %}aria-current="page"{% endif %}>Mountain</a>
+  {% endif %}
   <input type="hidden" name="scope" value="all">
   {% if filters.when %}<input type="hidden" name="when" value="{{ filters.when }}">{% endif %}
   <select name="sport" class="chip {% if filters.sport %}is-on{% endif %}" aria-label="Sport" data-autosubmit>

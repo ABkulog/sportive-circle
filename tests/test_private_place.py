@@ -13,7 +13,7 @@ def everywhere(client, game):
 
 
 @pytest.mark.parametrize("form, place, name", [
-    ({"location": "Stevens Pass"}, "Stevens Pass", "Ski trip"),
+    ({"location": "Stevens Pass"}, "Stevens Pass", "Ski &amp; snowboard trip"),
     ({**TENNIS, "title": ""}, "South Tennis Courts", "Private Tennis game"),
 ])
 def test_outsiders_dont_see_where_a_private_game_is(accounts, client, form, place, name):
@@ -48,5 +48,5 @@ def test_public_games_still_show_their_place(accounts, client):
     person(accounts, "Maya")
     game = post_trip(client, location="Stevens Pass")
     person(accounts, "Jo")
-    assert "Ski trip to Stevens Pass" in client.get("/?scope=all").data.decode()
+    assert "Ski &amp; snowboard trip to Stevens Pass" in client.get("/?scope=all").data.decode()
     assert "travelmode=driving" in client.get(f"/events/{game}").data.decode()

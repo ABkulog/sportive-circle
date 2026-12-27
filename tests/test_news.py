@@ -31,7 +31,8 @@ def test_only_real_gohuskies_links_are_read():
     assert [s["title"] for s in parsed] == ["Huskies top USC 31-24"] and parsed[0]["teams"] == ["football"]
 
 
-def test_scores_for_my_sports_show_in_the_feed_and_their_channel(accounts, client, stories):
+def test_scores_for_my_sports_show_in_the_feed_and_their_channel(accounts, client, app, stories):
+    app.config["HOME_NEWS"] = True  # off on the live site (FR-FEED-41); the switch still works
     stories["stories"] = [story("Huskies top USC 31-24", "football", 2), story("Women's soccer wins 2-0", "wsoc", 3)]
     accounts.signup(sports=("football",))
     feed = client.get("/feed").data.decode()

@@ -318,6 +318,8 @@ def signup():
     form = request.form
     if request.args.get("next"):
         session["after_login"] = safe_next(request.args["next"])
+    if request.args.get("sport") in SPORTS:  # came from a sport's page (sportivecircle.com/ski): that sport is picked
+        session["signup_sport"] = request.args["sport"]
     if request.args.get("club"):  # "Club officer?": an account, the email code, then their club to claim
         session["club_signup"] = True  # a club page's "Claim it" brings them back to that club
         session["after_login"] = safe_next(request.args.get("next", "")) if request.args.get("next") \
@@ -367,7 +369,8 @@ def signup():
                     " VALUES (?, ?, ?, ?, ?)",
                     (email, hash_password(password), full_name, int(grad_year) if grad_year else None, birth_date),
                 )
-                set_user_sports(cur.lastrowid, [s for s in form.getlist("sports") if s in SPORTS])
+                came_for = [session["signup_sport"]] if session.get("signup_sport") in SPORTS else []
+                set_user_sports(cur.lastrowid, list(dict.fromkeys(came_for + [s for s in form.getlist("sports") if s in SPORTS])))
             except sqlite3.IntegrityError:
                 db.rollback()
                 error = "This email is already in use."
