@@ -319,6 +319,12 @@ def feed():
     people_picks = people_to_suggest(g.user["id"], sport) if thin else []
     post_event = _postable_event(request.args.get("event", type=int))  # "📣 Post this event" (the event's page)
     week = coming_up(sport) if not before and show != "myclubs" else []
+    # Nothing in your sports? "What's happening": the games coming up in any sport, so Home still shows what's on
+    # (like Play does). Not in one sport's channel: there, nothing in that sport means nothing.
+    others = False
+    if not week and not sport and not before and show != "myclubs" and user_sports(g.user["id"]):
+        week = coming_up(everything=True)
+        others = bool(week)
     if not sport and not before and not show:
         from .notifications import mark_seen  # (notifications.py is loaded after this module)
         mark_seen("feed_posts")  # the new-posts number on Home is cleared once you've seen the top of your feed
@@ -329,7 +335,7 @@ def feed():
                            min_start=now_local().strftime("%Y-%m-%dT%H:%M"),
                            as_club=request.args.get("as", type=int) or (post_event["club_id"] if post_event
                                                                          and post_event["club_id"] else None),
-                           post_event=post_event, member_roles=MEMBER_ROLES, club_picks=club_picks, people_picks=people_picks, week=week, thin=thin, paged=bool(before),
+                           post_event=post_event, member_roles=MEMBER_ROLES, club_picks=club_picks, people_picks=people_picks, week=week, others=others, thin=thin, paged=bool(before),
                            ski_season=now_local().month in SKI_SEASON_MONTHS,
                            can_open_sheet=bool(current_app.config.get("PEOPLE_POSTING", False) or post_event
                                                or poster_clubs(g.user["id"])))
@@ -365,12 +371,12 @@ COMING_UP = 4         # games, ski trips and club events in "Coming up" at the t
 COMING_UP_DAYS = 14   # two weeks ahead, not one: over breaks and quiet weeks Home still has something to join
 
 
-def coming_up(sport=None):
+def coming_up(sport=None, everything=False):
     """The top of Home: pickup games, ski trips and club events in the next two weeks for your sports (or one
     sport) that you could join: open to you, not full, not private, not on hold. Soonest first, except that in ski
     season the trips to the mountain come first (that's what students come for in winter)."""
     from .events import SHOWN_UNLESS_FULL, games_open_to_me
-    sports = [sport] if sport else user_sports(g.user["id"])
+    sports = [] if everything else ([sport] if sport else user_sports(g.user["id"]))  # everything: every sport
     now = now_local()
     where = ["e.cancelled = 0", "e.ends_at >= :now", "e.starts_at < :until", "e.is_private = 0", NOT_BLOCKED,
              games_open_to_me(), MEMBERS_ONLY_FOR_MEMBERS, SHOWN_UNLESS_FULL]

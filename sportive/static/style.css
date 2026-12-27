@@ -2129,6 +2129,8 @@ html, body { overflow-x: clip; }
 .coming-up-empty .home-section-title { margin-top: 0; }
 .coming-up-empty p { margin: 4px 0 0; }
 .coming-up-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px !important; }
+/* "What's happening": nothing in your sports, so games in any sport, with one plain line saying so */
+.coming-up-note { margin: -4px 0 10px; }
 .clubs-for-you .pick-row + .pick-row { margin-top: 14px; }
 
 /* sportivecircle.com/ski: the Instagram link for ski season */

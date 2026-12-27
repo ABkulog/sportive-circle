@@ -165,6 +165,12 @@ Feature: Games
     And they see "Post a game"
     And they don't see "GoHuskies"
 
+  @FR-FEED-42
+  Scenario: Nothing in your sports, so Home shows what else is going on
+    Given "Maya" hosts a tennis game for 4 players tomorrow
+    When "Jordan" opens Home
+    Then they see "Nothing in your sports yet, so here's what else is going on."
+
   @FR-EVT-27
   Scenario: One tap joins every week of a weekly game
     Given "Maya" hosts a basketball game every week for 5 weeks
