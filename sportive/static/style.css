@@ -2175,12 +2175,18 @@ html, body { overflow-x: clip; }
 .live-map-wrap.is-tucked:not(.is-full) { position: fixed; left: -200vw; top: 0; width: 100vw; height: 60vh; margin: 0;
   visibility: hidden; pointer-events: none; }
 .live-map-wrap.is-tucked .map-open { display: none; }
-.live-map-wrap.is-full .map-legend { position: absolute; z-index: 5; left: 12px; right: 12px;
+/* (right: 56px leaves the map's + and − buttons free to tap) */
+.live-map-wrap.is-full .map-legend { position: absolute; z-index: 5; left: 12px; right: 56px;
   bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 8px 12px; border-radius: 12px;
   background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .15); }
 .games-head-actions { display: inline-flex; gap: 8px; align-items: center; }
 .btn-map { display: inline-flex; align-items: center; gap: 6px; }
 .btn-map .icon { width: 18px; height: 18px; }
+/* The smallest phones: the Map button is its icon and number, so ＋ New game stays on the screen */
+@media (max-width: 350px) {
+  .games-head { flex-wrap: wrap; }
+  .btn-map > span:not(.map-count) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .map-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--purple); color: #fff;
   font-size: .75rem; display: inline-grid; place-items: center; }
 /* The one-time "texts" prompt on Play: one line with an ✕, not a form above the games */

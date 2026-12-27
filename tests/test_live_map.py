@@ -98,3 +98,13 @@ def test_one_sport_icons_only_for_places_with_one_sport_and_the_legend_sits_belo
     # the legend is part of the open map (FR-PLAY-41), after its pins, not under "Tap to open the map"
     assert page.index('id="play-spots"') < page.index('class="map-legend"') < \
         page.index("</section>", page.index('id="live-map"'))
+
+
+def test_the_open_map_and_small_phones_keep_every_button_reachable(client):
+    """FR-PLAY-41: what the pins mean sits beside the open map's + and − buttons, not over them, and on the smallest
+    phones the Map button is its icon and number, so ＋ New game isn't cut off."""
+    css = client.get("/static/style.css").data.decode()
+    legend = css.split(".live-map-wrap.is-full .map-legend {")[1].split("}")[0]
+    assert "left: 12px; right: 56px;" in legend            # the zoom buttons are 34px wide, 10px from the edge
+    small = css.split("@media (max-width: 350px) {\n  .games-head")[1].split("\n}")[0]
+    assert ".btn-map > span:not(.map-count)" in small and "clip-path" in small  # hidden to eyes, read by screen readers

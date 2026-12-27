@@ -376,13 +376,15 @@ def people_to_suggest(me, sport=None):
 
 
 COMING_UP = 4         # games, ski trips and club events in "Coming up" at the top of Home
+COMING_UP_TRIPS = 2   # in ski season, how many trips to the mountain go before the other games
 COMING_UP_DAYS = 14   # two weeks ahead, not one: over breaks and quiet weeks Home still has something to join
 
 
 def coming_up(sport=None, everything=False):
     """The top of Home: pickup games, ski trips and club events in the next two weeks for your sports (or one
     sport) that you could join: open to you, not full, not private, not on hold. Soonest first, except that in ski
-    season the trips to the mountain come first (that's what students come for in winter)."""
+    season the next two trips to the mountain come first (that's what students come for in winter). More trips only
+    fill the spots other games leave, so a busy ski week never pushes every other game off Home."""
     from .events import SHOWN_UNLESS_FULL, games_open_to_me
     sports = [] if everything else ([sport] if sport else user_sports(g.user["id"]))  # everything: every sport
     now = now_local()
@@ -399,10 +401,10 @@ def coming_up(sport=None, everything=False):
         return query_events(where, params, limit=COMING_UP)
     marks = ", ".join(f":trip{i}" for i in range(len(trips)))
     params.update({f"trip{i}": key for i, key in enumerate(trips)})
-    first = query_events([*where, f"e.sport IN ({marks})"], params, limit=COMING_UP)
-    rest = query_events([*where, f"e.sport NOT IN ({marks})"], params, limit=COMING_UP - len(first)) \
-        if len(first) < COMING_UP else []
-    return [*first, *rest]
+    mountain = query_events([*where, f"e.sport IN ({marks})"], params, limit=COMING_UP)
+    others = query_events([*where, f"e.sport NOT IN ({marks})"], params, limit=COMING_UP)
+    first, more = mountain[:COMING_UP_TRIPS], mountain[COMING_UP_TRIPS:]
+    return [*first, *others, *more][:COMING_UP]
 
 
 def posts_by(user_id, limit=10):

@@ -363,7 +363,7 @@ def test_game_cards_show_who_is_going_but_never_for_private_games(accounts, clie
 
 
 def test_home_has_story_circles_and_the_ski_button_stays(accounts, client, app, monkeypatch):
-    """FR-FEED-43: Home starts with circles like Instagram's stories: Tonight, This week, Mountain (ski season only)
+    """FR-FEED-43: Home starts with circles like Instagram's stories: Today, This week, Mountain (ski season only)
     and the clubs you follow, each one tap away. Not in a sport's channel. FR-SKI-1: in ski season Post a ski &
     snowboard trip stays under Coming up even when there are games."""
     import sportive.posts as posts
@@ -382,7 +382,7 @@ def test_home_has_story_circles_and_the_ski_button_stays(accounts, client, app, 
     monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
     page = client.get("/feed").data.decode()
     row = page[page.index('class="story-row"'):page.index("</nav>", page.index('class="story-row"'))]
-    assert 'href="/?scope=all&amp;when=today"' in row and ">Tonight<" in row and ">This week<" in row
+    assert 'href="/?scope=all&amp;when=today"' in row and ">Today<" in row and "Tonight" not in row and ">This week<" in row
     assert 'href="/?scope=all&amp;sport=snow"' in row and ">Mountain<" in row and "Husky Ski &amp; Board" in row
     assert "Post a ski &amp; snowboard trip" in page
     monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 7, 10, 12, 0))
@@ -410,6 +410,37 @@ def test_ski_trips_come_first_in_coming_up_in_ski_season(accounts, client, app):
     winter = now.month in posts.SKI_SEASON_MONTHS
     page = client.get("/feed").data.decode()
     assert (page.index("Stevens Saturday") < page.index("Soccer soon")) == winter
+
+
+def test_a_busy_ski_week_leaves_room_for_other_games_on_home(accounts, client, app, monkeypatch):
+    """FR-FEED-36: in ski season the next two trips come first in Coming up; more trips only fill the spots that other
+    games leave. Four trips used to push every other game off Home."""
+    from datetime import datetime
+    import sportive.posts as posts
+    accounts.signup(email="maya@uw.edu", sports=("snow", "soccer"))
+    me = user_id(app, "maya@uw.edu")
+    monkeypatch.setattr(posts, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+
+    def add(title, sport, place, day):
+        with app.app_context():
+            get_db().execute("""INSERT INTO events (host_id, title, sport, location, starts_at, ends_at, skill_level,
+                                max_players) VALUES (?, ?, ?, ?, ?, ?, 'All levels', 10)""",
+                             (me, title, sport, place, f"2027-01-{day} 09:00", f"2027-01-{day} 11:00"))
+            get_db().commit()
+
+    def shown():
+        page = client.get("/feed").data.decode()
+        titles = ["Trip A", "Trip B", "Trip C", "Trip D", "Trip E", "Soccer one", "Soccer two", "Soccer three"]
+        return sorted((title for title in titles if title in page), key=page.index)
+
+    for day, letter in enumerate("ABCDE", start=11):
+        add(f"Trip {letter}", "snow", "Stevens Pass", day)
+    assert shown() == ["Trip A", "Trip B", "Trip C", "Trip D"]            # only trips: they fill it
+    add("Soccer one", "soccer", "Denny Field", 18)
+    assert shown() == ["Trip A", "Trip B", "Soccer one", "Trip C"]        # one game: seen, one more trip after it
+    add("Soccer two", "soccer", "Denny Field", 19)
+    add("Soccer three", "soccer", "Denny Field", 20)
+    assert shown() == ["Trip A", "Trip B", "Soccer one", "Soccer two"]
 
 
 def test_snow_falls_when_you_open_the_site_december_to_march(accounts, client, app, monkeypatch):

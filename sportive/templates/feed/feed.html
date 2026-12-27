@@ -28,9 +28,9 @@
   </form>
 </nav>
 {% if not show and not sport %}
-{# Like Instagram's stories row: one tap to tonight's games, this weekend, the mountain, and your clubs #}
+{# Like Instagram's stories row: one tap to today's games, this week, the mountain, and your clubs #}
 <nav class="story-row" aria-label="Quick picks">
-  <a class="story" href="{{ url_for('events.feed', scope='all', when='today') }}"><span class="story-ring"><span class="story-face">{{ icon('clock') }}</span></span><span>Tonight</span></a>
+  <a class="story" href="{{ url_for('events.feed', scope='all', when='today') }}"><span class="story-ring"><span class="story-face">{{ icon('clock') }}</span></span><span>Today</span></a>
   <a class="story" href="{{ url_for('events.feed', scope='all', when='week') }}"><span class="story-ring"><span class="story-face">{{ icon('calendar') }}</span></span><span>This week</span></a>
   {% if ski_season %}<a class="story" href="{{ url_for('events.feed', scope='all', sport=SKI_SPORT) }}"><span class="story-ring is-snow"><span class="story-face">{{ icon('snowboard') }}</span></span><span>Mountain</span></a>{% endif %}
   {% for c in story_clubs %}<a class="story" href="{{ url_for('clubs.view', club_id=c.id) }}"><span class="story-ring is-club">{{ club_logo(c, 58) }}</span><span>{{ c.name }}</span></a>{% endfor %}
