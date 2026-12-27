@@ -6236,10 +6236,11 @@ def test_private_games_cant_be_sent_to_friends(accounts, client, app):
 def test_existing_people_get_a_texts_card_on_home_until_they_answer(accounts, client, app):
     _people(accounts, app, "Maya")
     _as(accounts, "Maya")
-    home = client.get("/").data.decode()
-    assert "New: game updates by text" in home and 'name="consent"' in home
+    home = client.get("/").data.decode()          # FR-PLAY-41: one line on Play, the form is in Settings → Texts
+    assert "Get game updates by text →" in home and 'class="texts-strip"' in home and 'name="consent"' not in home
+    assert 'name="consent"' in client.get("/settings/texts").data.decode()
     done = client.post("/settings/texts/not-now", follow_redirects=True).data.decode()
-    assert "Settings → Texts" in done and "New: game updates by text" not in client.get("/").data.decode()
+    assert "Settings → Texts" in done and "Get game updates by text" not in client.get("/").data.decode()
 
 
 def test_adding_a_number_from_the_home_card_hides_it(accounts, client, app):
@@ -6251,7 +6252,7 @@ def test_adding_a_number_from_the_home_card_hides_it(accounts, client, app):
         code = get_db().execute("SELECT sms_code FROM users WHERE id = ?", (ids["Maya"],)).fetchone()[0]
     assert code
     client.post("/settings/texts", data={"action": "confirm", "code": code})
-    assert "New: game updates by text" not in client.get("/").data.decode()
+    assert "Get game updates by text" not in client.get("/").data.decode()
 
 
 def test_texts_announcement_emails_everyone_once(accounts, client, app):

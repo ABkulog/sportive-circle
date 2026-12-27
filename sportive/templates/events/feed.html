@@ -14,7 +14,7 @@
 {# The live map, like Snap Map: what's on right now (later today, going on, ended in the last 10 min) #}
 {# Tap the map and it opens full screen (like Snap Map): drag, zoom, tap a bubble; ← Back (or the phone's back)
    closes it. On the page it's a preview, so scrolling the page never drags the map. #}
-<section class="live-map-wrap" id="live-map" aria-labelledby="live-title" data-live-map>
+<section class="live-map-wrap is-tucked" id="live-map" aria-labelledby="live-title" data-live-map>
   <h2 class="visually-hidden" id="live-title">Happening now</h2>
   <div class="play-map" id="play-map" role="img" aria-label="Live map: {{ map_pins|length }} place{{ 's' if map_pins|length != 1 }} with games today"></div>
   <p class="live-map-note">{% if map_pins %}<span class="live-dot" aria-hidden="true"></span> {{ map_pins|length }} place{{ 's' if map_pins|length != 1 }} with games today{% else %}Nothing on right now · games today show up here{% endif %} · tap a place for its games, hours and ＋ Create an event</p>
@@ -28,41 +28,32 @@
     <div class="spot-sheet-body" data-spot-body></div>
   </div>
   <script type="application/json" id="play-spots">{{ spot_pins|tojson }}</script>
+  {# What the pins mean, on the open map #}
+  <p class="map-legend"><span><span class="legend-dot" aria-hidden="true"></span> more than one sport</span><span>a letter: one sport</span><span>gold ring: games this week</span></p>
 </section>
-{# Under the map, outside it: "Tap to open the map" covers the map, never what its pins mean #}
-<p class="map-legend"><span><span class="legend-dot" aria-hidden="true"></span> more than one sport</span><span>a letter: one sport</span><span>gold ring: games this week</span></p>
 {% endmacro %}
 {% block content %}
 {{ home_tabs('feed') }}
 <h1 class="visually-hidden">Find a game</h1>
 
 {% if texts_card %}
-  {# One-time "what's new" for people who joined before texts: add a number right here. #}
-  {% from "_macros.html" import phone_field %}
-  <section class="card texts-card" aria-labelledby="texts-title">
-    <h2 id="texts-title">New: game updates by text</h2>
-    <p class="muted">Get reminders, changes, cancellations and invites on your phone too. Reminders, changes and cancellations still come by email.</p>
-    <form method="post" action="{{ url_for('settings.texts') }}" class="form">
-      {{ csrf_field() }}<input type="hidden" name="action" value="send">
-      {{ phone_field('phone', required=True) }}
-      <label class="toggle consent"><input type="checkbox" name="consent" value="1" required><span>{{ SMS_CONSENT }}</span></label>
-      <button class="btn btn-block">Text me a code</button>
-    </form>
-    <form method="post" action="{{ url_for('settings.texts_not_now') }}">
-      {{ csrf_field() }}<button class="link-button">Not now</button>
-    </form>
-  </section>
+  {# One-time "what's new" for people who joined before texts: one line, not a form over the games #}
+  <div class="texts-strip"><a href="{{ url_for('settings.texts') }}">Get game updates by text →</a>
+    <form method="post" action="{{ url_for('settings.texts_not_now') }}">{{ csrf_field() }}<button class="link-button" aria-label="Not now">✕</button></form></div>
 {% endif %}
 
-{# Something on today: the map leads. Nothing yet: the list comes first and the map waits below it. #}
-{% if map_pins %}{{ live_map() }}{% endif %}
+{# The list leads; the map opens full screen from the Map button (Vince: the map up top looked busy and outdated) #}
+{{ live_map() }}
 
 
 
 <section class="band home-section" aria-labelledby="games-title">
 <div class="games-head">
-  <h2 class="home-section-title" id="games-title">{{ 'Full games' if filters.scope == 'full' else 'Upcoming games' }}</h2>
-  <a class="btn btn-small" href="{{ url_for('events.create', sport=filters.sport or None) }}">＋ New game</a>
+  <h2 class="home-section-title" id="games-title">{{ 'Full games' if filters.scope == 'full' else 'Games' }}</h2>
+  <span class="games-head-actions">
+    <a class="btn btn-small btn-ghost btn-map" href="#map" data-map-show>{{ icon('map') }}<span>Map</span>{% if map_pins %}<span class="map-count">{{ map_pins|length }}</span>{% endif %}</a>
+    <a class="btn btn-small" href="{{ url_for('events.create', sport=filters.sport or None) }}">＋ New game</a>
+  </span>
 </div>
 {% set active_filters = [filters.sport, filters.when, filters.location, filters.skill, filters.open]|select|list|length %}
 {# One row of chips, the same pattern as Home and Clubs: All · My sports · Sport ▾ · Today · This week.
@@ -141,7 +132,7 @@
 
 
 
-{% if not map_pins %}{{ live_map() }}{% endif %}
+
 
 {% if top_dawgs|length >= top_dawgs_from %}{# hidden until there's real activity (spirit.TOP_DAWGS_SHOW_FROM) #}
   <section class="top-dawgs band">

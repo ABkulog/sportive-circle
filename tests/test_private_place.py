@@ -8,8 +8,14 @@ TENNIS = {"sport": "tennis", "location": "IMA South Tennis Courts"}
 
 
 def everywhere(client, game):
-    return {url: client.get(url).data.decode().split('id="live-map"')[0]  # (the map's own pins list every place)
-            for url in ("/?scope=all", "/u/1", f"/events/{game}")}
+    pages = {}
+    for url in ("/?scope=all", "/u/1", f"/events/{game}"):
+        page = client.get(url).data.decode()
+        if 'id="live-map"' in page:  # (the map's own pins list every place: leave the map out)
+            start = page.index('id="live-map"')
+            page = page[:start] + page[page.index("</section>", start):]
+        pages[url] = page
+    return pages
 
 
 @pytest.mark.parametrize("form, place, name", [

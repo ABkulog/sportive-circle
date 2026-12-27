@@ -1,4 +1,5 @@
 """Play's live map (like Snap Map): starting later today, going on, or ended in the last 10 minutes."""
+import re
 from datetime import timedelta
 
 from sportive.db import get_db
@@ -47,11 +48,13 @@ def test_the_map_shows_the_rest_of_today_and_leads_only_when_busy(accounts, clie
         assert live_status(game, now) == ("soon", "11:00 PM")
     accounts.signup(email="host@uw.edu", sports=("soccer",))
     play = client.get("/").data.decode()
-    assert play.index('id="games-title"') < play.index('id="live-map"')       # nothing today: list first
-    assert "games today show up here" in play
+    # FR-PLAY-41: the list always leads; the map is tucked away and opens full screen from Play's Map button
+    assert 'class="live-map-wrap is-tucked"' in play and 'href="#map" data-map-show' in play
+    assert "games today show up here" in play and 'class="map-count"' not in play
     add_game(app, user_id(app, "host@uw.edu"), "On now", "Denny Field", timedelta(minutes=-10), timedelta(minutes=50))
     play = client.get("/").data.decode()
-    assert play.index('id="live-map"') < play.index('id="games-title"')       # something on: the map leads
+    assert re.search(r'<span>Map</span><span class="map-count">1</span>', play)   # something on: the button says so
+    assert "On now" in play
 
 
 def test_golf_range_pin_is_on_the_range_and_the_archery_lawn_is_a_spot(accounts, client):
@@ -92,5 +95,6 @@ def test_one_sport_icons_only_for_places_with_one_sport_and_the_legend_sits_belo
     for place in ("UW Golf Driving Range", "IMA South Tennis Courts", "Sand Volleyball Courts (by the IMA)",
                   "Fitness Center West (under Elm Hall)"):
         assert not spots[place]["multi"], place
-    assert page.index('id="play-spots"') < page.index('class="map-legend"') and \
-        page.index("</section>", page.index('id="live-map"')) < page.index('class="map-legend"')
+    # the legend is part of the open map (FR-PLAY-41), after its pins, not under "Tap to open the map"
+    assert page.index('id="play-spots"') < page.index('class="map-legend"') < \
+        page.index("</section>", page.index('id="live-map"'))

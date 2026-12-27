@@ -702,7 +702,7 @@ def lands_on_play(world):
 
 @then("they can open the feed")
 def can_open_feed(world):
-    for page, words in (("/feed", "<span>Poll</span>"), ("/", "Upcoming games")):     # the feed, and the games list
+    for page, words in (("/feed", "<span>Poll</span>"), ("/", 'id="games-title"')):     # the feed, and the games list
         response = world.client.get(page)
         assert response.status_code == 200 and words in response.get_data(as_text=True), page
 
