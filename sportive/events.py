@@ -14,7 +14,7 @@ from .clubs import featured_clubs
 from .constants import (DEFAULT_MAX_HOURS, DEFAULT_PLAYERS, LOCATION_COORDS, OFF_CAMPUS, OPEN_TO_GENDERS, OPEN_TO_LABELS, OPEN_TO_PHRASE,
                         STATED_GENDERS, LOCATIONS, QUICK_DURATIONS, QUICK_START_OPTIONS,
                         SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS, sport_mark,
-                        MAX_RIDE_SEATS, MOUNTAINS, RIDES, TRIP_HOURS, TRIP_SPORTS, TRIP_START)
+                        MAX_RIDE_SEATS, MOUNTAIN_SEARCH, MOUNTAINS, RIDES, TRIP_HOURS, TRIP_SPORTS, TRIP_START)
 from .db import get_db, user_sports
 from .invites import (HELD, MAX_PARTY, count_wrong_password, held_spots, hold_minutes_left, hold_spots,
                       holds_for_others, invited_too_often, my_invite, now_param, pending_invites, requested_invites, team_counts, too_many_password_tries)
@@ -182,7 +182,7 @@ def event_title(event):
     """Need-players posts show a live count ("Need 2 more for Soccer") instead of the saved title."""
     sport = SPORTS[event["sport"]]
     if not event["is_quick"]:
-        if event["is_private"] and event["title"] == default_title(event["sport"], event["location"]):
+        if event["is_private"] and event["title"] == default_title(event["sport"], place_name(event)):
             # "Tennis at the IMA" was filled in for the host, and a private game's place isn't for everyone
             return "Ski trip" if event["sport"] in TRIP_SPORTS else f"Private {sport} game"
         return event["title"]
@@ -207,7 +207,7 @@ def place_map(location):
     if coords:
         destination = f"{coords[0]},{coords[1]}"
     elif drive:
-        destination = quote(f"{location}, Washington")
+        destination = quote(MOUNTAIN_SEARCH[location])
     else:  # no single pin: let the maps app search for it by name
         destination = quote(f"{location}, University of Washington, Seattle")
     return {
@@ -257,6 +257,24 @@ def read_spot(form):
         if host not in MAPS_HOSTS:
             return None, None, "", "Paste a Google Maps or Apple Maps link, or type the address."
     return (round(lat, 6) if lat is not None else None, round(lng, 6) if lng is not None else None, text, None)
+
+
+STREET_ADDRESS = re.compile(r"^\d+\w*\s.*\b(st|street|ave|avenue|rd|road|dr|drive|way|ln|lane|blvd|ct|court|pl|place|"
+                            r"hwy|highway|ne|nw|se|sw)\b", re.IGNORECASE)
+MAX_PLACE_NAME = 50
+
+
+def place_name(event):
+    """Where a game is, in words. For a trip somewhere we don't list, that's the name the host typed ("Leavenworth
+    Ski Hill, Leavenworth, WA" -> "Leavenworth Ski Hill"), so people can tell where it goes without opening it.
+    A pin, a maps link or a street address has no name to show: those stay "Off campus (see note)"."""
+    if event["sport"] not in TRIP_SPORTS or event["location"] != OFF_CAMPUS:
+        return event["location"]
+    name = (event["place_address"] or "").split(",")[0].strip()
+    if (not re.search(r"[^\W\d_]", name) or "/" in name or len(name) > MAX_PLACE_NAME
+            or STREET_ADDRESS.search(name)):
+        return event["location"]
+    return name[0].upper() + name[1:]
 
 
 def event_place(event):
@@ -730,7 +748,10 @@ def read_event_form(form, event=None):
             return None, "Off campus: drop a pin, add the address, or say where in the note, so people can find you."
     if skill_level not in SKILL_LEVELS:
         return None, "Please choose a skill level."
-    title = title or default_title(sport, location)
+    place = place_name({"sport": sport, "location": location, "place_address": place_address})
+    if event is not None and title == default_title(event["sport"], place_name(event)):
+        title = ""  # a name we filled in follows the place when the host moves the game
+    title = title or default_title(sport, place)
     try:
         starts = parse_form(form.get("starts_at", ""))
     except ValueError:
@@ -1195,8 +1216,8 @@ def what_changed(event, data):
         changes.append(f"new time: {fmt_when(data['starts_at'])}")
     elif data["ends_at"] != event["ends_at"]:
         changes.append(f"now ends at {fmt_clock(data['ends_at'])}")
-    if data["location"] != event["location"]:
-        changes.append(f"new place: {data['location']}")
+    if place_name(data) != place_name(event):
+        changes.append(f"new place: {place_name(data)}")
     if data["sport"] != event["sport"]:
         changes.append(f"now {SPORTS[data['sport']]}")
     if data["note"] != event["note"]:
@@ -1249,7 +1270,7 @@ def tell_players_it_changed(event, data, by=None):
                     subject, f"{title} changed",
                     [f"Hey {player['full_name'].split()[0]}, {host} changed this game: {', '.join(changes)}.",
                      *([f"🏅 Now {SPORTS[data['sport']]}"] if data["sport"] != event["sport"] else []),
-                     f"When: {fmt_when(data['starts_at'])} – {fmt_clock(data['ends_at'])}", f"Where: {data['location']}"],
+                     f"When: {fmt_when(data['starts_at'])} – {fmt_clock(data['ends_at'])}", f"Where: {place_name(data)}"],
                     button=("See the game", public_url("events.detail", event_id=event["id"])),
                     reason="You're getting this because you joined this game.",
                     preheader=f"{host} changed {title}.")
@@ -1295,7 +1316,7 @@ def tell_players_it_was_cancelled(event, page_stays=True, by_host=True, by=None)
             body, html = compose(
                 subject, f"{title} was canceled",
                 [f"Hey {player['full_name'].split()[0]}, heads up: {who_full} canceled this game.",
-                 f"When: {when}", f"Where: {event['location']}", "No worries, there are more games waiting for you."],
+                 f"When: {when}", f"Where: {place_name(event)}", "No worries, there are more games waiting for you."],
                 button=("Find another game", public_url("events.feed")),
                 reason="You're getting this because you joined this game.",
                 preheader=f"{who_full} canceled {title}.")
@@ -1703,7 +1724,7 @@ def calendar_file(event_id):
         f"DTSTART;TZID=America/Los_Angeles:{ics_time(event['starts_at'])}",
         f"DTEND;TZID=America/Los_Angeles:{ics_time(event['ends_at'])}",
         f"SUMMARY:{ics_text(event_title(event))}",
-        f"LOCATION:{ics_text(event['location'])}",
+        f"LOCATION:{ics_text(place_name(event))}",
         f"DESCRIPTION:{ics_text((event['note'] + chr(10) if event['note'] else '') + link)}",
         f"URL:{link}",
         f"STATUS:{'CANCELLED' if event['cancelled'] else 'CONFIRMED'}",

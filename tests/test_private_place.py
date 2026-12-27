@@ -14,6 +14,7 @@ def everywhere(client, game):
 
 @pytest.mark.parametrize("form, place, name", [
     ({"location": "Stevens Pass"}, "Stevens Pass", "Ski trip"),
+    ({"location": "Off campus (see note)", "place_address": "Leavenworth Ski Hill"}, "Leavenworth", "Ski trip"),
     ({**TENNIS, "title": ""}, "South Tennis Courts", "Private Tennis game"),
 ])
 def test_outsiders_dont_see_where_a_private_game_is(accounts, client, form, place, name):

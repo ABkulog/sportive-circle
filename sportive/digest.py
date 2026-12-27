@@ -28,7 +28,7 @@ RUNNING = threading.Lock()
 
 def games_for(user):
     """(open games this week in their sports, games they're already going to), soonest first."""
-    from .events import (IS_FULL_SQL, MEMBERS_ONLY_FOR_MEMBERS, NOT_BLOCKED, event_title, games_open_to_me,
+    from .events import (IS_FULL_SQL, MEMBERS_ONLY_FOR_MEMBERS, NOT_BLOCKED, event_title, games_open_to_me, place_name,
                          query_events)
     g.user = user  # the feed's own filters (blocked people, "open to", members-only) read g.user
     now = now_local()
@@ -47,7 +47,7 @@ def games_for(user):
         # not a game the host took them off: they couldn't join it
         "NOT EXISTS (SELECT 1 FROM removed_players p WHERE p.event_id = e.id AND p.user_id = :me)",
         NOT_BLOCKED, games_open_to_me(), MEMBERS_ONLY_FOR_MEMBERS], params, limit=MAX_GAMES)
-    line = lambda e: f"{event_title(e)} · {fmt_when(e['starts_at'])} · {e['location']}"
+    line = lambda e: f"{event_title(e)} · {fmt_when(e['starts_at'])} · {place_name(e)}"
     return [line(e) for e in open_games], [line(e) for e in going]
 
 

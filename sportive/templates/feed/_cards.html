@@ -5,7 +5,7 @@
   {% set left = spots_left(e) %}
   <div class="plan-box">
     <a class="plan-title" href="{{ url_for('events.detail', event_id=e.id) }}">{{ event_title(e) }}</a>
-    <div class="plan-meta">{{ e.starts_at|when }} · {{ e.location }}</div>
+    <div class="plan-meta">{{ e.starts_at|when }} · {{ place_name(e) }}</div>
     {% if e.try_it %}<p class="plan-welcome">Try-it-out session: new people welcome</p>{% endif %}
     <div class="plan-row">
       <span class="plan-count"><strong>{{ e.going_count + e.extra_players }}</strong>{% if e.max_players %}/{{ e.max_players }}{% endif %} going</span>

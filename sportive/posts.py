@@ -354,7 +354,7 @@ def place_phrase(location):
 
 def new_game_items(sports, before, limit):
     """Pickup games posted in the last few days that anyone could join, as feed items (kind 'new_game')."""
-    from .events import SHOWN_UNLESS_FULL, default_title, games_open_to_me
+    from .events import SHOWN_UNLESS_FULL, default_title, games_open_to_me, place_name
     from .timeutil import from_db, from_sqlite_utc
     now = now_local()
     params = {"now": to_db(now)}
@@ -369,7 +369,7 @@ def new_game_items(sports, before, limit):
         if at <= before:
             starts = from_db(e["starts_at"])
             items.append({"kind": "new_game", "at": at, "event": e,
-                          "line": f"New {default_title(e['sport'], e['location']).replace('Ski', 'ski', 1)} {day_word(starts, now)}"
+                          "line": f"New {default_title(e['sport'], place_name(e)).replace('Ski', 'ski', 1)} {day_word(starts, now)}"
                                   if e["sport"] in TRIP_SPORTS else
                                   f"New {SPORTS.get(e['sport'], '').lower()} game at "
                                   f"{place_phrase(e['location'])} {day_word(starts, now)}"})

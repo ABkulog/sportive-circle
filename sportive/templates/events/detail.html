@@ -67,7 +67,7 @@
       {{ event.starts_at|when }} – {% if same_day(event.starts_at, event.ends_at) %}{{ event.ends_at|clock }}{% else %}{{ event.ends_at|when }}{% endif %}
       {% if not ended and not event.cancelled %}<span class="rel">({{ event.starts_at|relative }})</span>{% endif %}
     </dd></div>
-    <div><dt>Where</dt><dd>{% if place_hidden %}<span class="muted">{{ "Place shown once you're in" if event.is_private else "Members see the place" }}</span>{% else %}{{ event.location }}
+    <div><dt>Where</dt><dd>{% if place_hidden %}<span class="muted">{{ "Place shown once you're in" if event.is_private else "Members see the place" }}</span>{% else %}{{ place_name(event) }}
       {% set tip = place_tip(event.sport, event.location) %}{% if tip %}<small class="muted place-tip">{{ tip }}</small>{% endif %}{% endif %}</dd></div>
     <div><dt>Host</dt><dd>{% if event.host_verified %}<a class="person" href="{{ url_for('profile.view', user_id=event.host_id) }}">{{ avatar(event.host_id, event.host_name, event.host_avatar, 28) }}{{ event.host_name }}</a>
       {%- else %}<span class="person muted">{{ event.host_name }}</span>{% endif %}</dd></div>

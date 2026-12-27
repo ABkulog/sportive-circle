@@ -93,7 +93,7 @@ def update_announcements(event):
 
 def announce_new_game(event):
     """Call right after a game is posted (and committed). Bell notices now; emails just after the page answers."""
-    from .events import event_title  # events.py imports this module
+    from .events import event_title, place_name  # events.py imports this module
     from .notifications import notify
     db = get_db()
     db.commit()
@@ -125,7 +125,7 @@ def announce_new_game(event):
             to_email.append((person["email"], person["full_name"].split()[0], kind))
     db.commit()
     if to_email:
-        details = {"host": host, "title": title, "when": when, "via": via, "location": event["location"],
+        details = {"host": host, "title": title, "when": when, "via": via, "location": place_name(event),
                    "sport": SPORTS[event["sport"]], "emoji": "",
                    "url": public_url("events.detail", event_id=event["id"])}
         app = current_app._get_current_object()

@@ -145,6 +145,11 @@ Feature: Games
     When "Jordan" joins Maya's trip and needs a ride
     Then "Jordan" sees "1 car seat open" on Maya's trip
 
+  @FR-PLAY-40
+  Scenario: A ski trip somewhere we don't list shows its name
+    Given "Maya" posts a ski trip off campus and types "Leavenworth Ski Hill"
+    Then "Jordan" sees "Ski trip to Leavenworth Ski Hill" on Maya's trip
+
   @FR-EVT-27
   Scenario: One tap joins every week of a weekly game
     Given "Maya" hosts a basketball game every week for 5 weeks

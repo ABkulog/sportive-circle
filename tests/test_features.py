@@ -944,6 +944,11 @@ def posts_ski_trip(world, host, place, seats):
     host_game(world, host, title="", sport="snow", location=place, ride="driving", ride_seats=str(seats))
 
 
+@given(parsers.parse('"{host}" posts a ski trip off campus and types "{place}"'))
+def posts_trip_elsewhere(world, host, place):
+    host_game(world, host, title="", sport="snow", location="Off campus (see note)", place_address=place)
+
+
 @when(parsers.parse('"{guest}" joins {host}\'s trip and needs a ride'))
 def joins_trip(world, guest, host):
     client = world.person(guest).client

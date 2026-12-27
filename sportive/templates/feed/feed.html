@@ -48,7 +48,7 @@
     <div class="posting-event">
       <span class="posting-event-label">Your game goes under your post: people tap <strong>I'm in</strong> on it</span>
       <span class="posting-event-card"><strong>{{ event_title(post_event) }}</strong>
-        <small>{{ post_event.starts_at|when }} · {{ post_event.location }}</small></span>
+        <small>{{ post_event.starts_at|when }} · {{ place_name(post_event) }}</small></span>
     </div>
   {% endif %}
   <div class="composer-top">

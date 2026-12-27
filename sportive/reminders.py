@@ -72,6 +72,7 @@ CHECK_EVERY = timedelta(minutes=5)
 
 def reminder_email(row, minutes):
     """The heads-up email. Returns (subject, plain text, HTML)."""
+    from .events import place_name  # events.py imports this module
     title = f"{SPORTS[row['sport']]} pickup game" if row["is_quick"] else row["title"]
     first_name = row["full_name"].split()[0]
     link = f"{current_app.config['PUBLIC_URL'].rstrip('/')}/events/{row['event_id']}"
@@ -90,24 +91,25 @@ def reminder_email(row, minutes):
     body, html = compose(
         subject, subject,
         [f"Hey {first_name}, your {'trip' if trip else 'game'} is coming up:",
-         f"{fmt_clock(row['starts_at'])} (in {minutes} min)" if minutes <= 60 else fmt_when(row["starts_at"]), row["location"], crew],
+         f"{fmt_clock(row['starts_at'])} (in {minutes} min)" if minutes <= 60 else fmt_when(row["starts_at"]), place_name(row), crew],
         after=[plans_changed],
         button=("See the game", link),
         reason="You're getting this because you joined this game. Pick 30 min or no reminder on the game page, "
                "or turn these off in Settings → Email.",
-        preheader=f"{fmt_clock(row['starts_at'])} at {row['location']}",
+        preheader=f"{fmt_clock(row['starts_at'])} at {place_name(row)}",
         unsubscribe=unsubscribe_url(row["email"], "reminders"))
     return subject, body, html
 
 
 def send_due_reminders():
     """Email everyone going to an event that starts within the next hour. Returns how many were sent."""
+    from .events import place_name  # events.py imports this module
     now = now_local()
     db = get_db()
     rows = db.execute(
         """SELECT r.event_id, r.user_id, r.created_at AS joined_at, r.remind_minutes, u.email, u.full_name,
                   u.email_reminders,
-                  e.title, e.sport, e.location, e.starts_at, e.is_quick, e.host_id,
+                  e.title, e.sport, e.location, e.place_address, e.starts_at, e.is_quick, e.host_id,
                   e.extra_players + (SELECT COUNT(*) FROM rsvps g WHERE g.event_id = e.id) AS going
            FROM rsvps r
            JOIN events e ON e.id = r.event_id
@@ -145,7 +147,7 @@ def send_due_reminders():
             title = f"{SPORTS[row['sport']]} pickup game" if row["is_quick"] else row["title"]
             link = f"{current_app.config['PUBLIC_URL'].rstrip('/')}/events/{row['event_id']}"
             if text_user(row["user_id"], (f"{title} starts at {fmt_clock(row['starts_at'])} (in {minutes} min) at "
-                                          f"{row['location']}. {link}" if minutes <= 60 else
+                                          f"{place_name(row)}. {link}" if minutes <= 60 else
                                           f"{title} {starts_phrase(row, minutes)}. {link}"), kind="reminder") and not row["email_reminders"]:
                 sent += 1
     return sent

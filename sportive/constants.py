@@ -153,7 +153,9 @@ LOCATIONS = [
     "IMA Squash & Racquetball Courts",
     "Laurelhurst Playfield",
     "Magnuson Park (Sand Point)",
+    "Mission Ridge",
     "Montlake Playfield",
+    "Mt. Baker",
     "The Quad",
     "Ravenna Park",
     "Recreation Field 1 (by the IMA)",
@@ -167,6 +169,8 @@ LOCATIONS = [
     "UW Golf Driving Range",
     "University Playground (U District)",
     "Waterfront Activities Center (WAC)",
+    "Whistler",
+    "White Pass",
     "Off campus (see note)",
     "Online",
 ]
@@ -213,7 +217,16 @@ PARK_FIELDS = [MONTLAKE, MAGNUSON, U_PLAYGROUND, LAURELHURST]  # grass fields fo
 SUMMIT = "The Summit at Snoqualmie"
 STEVENS = "Stevens Pass"
 CRYSTAL = "Crystal Mountain"
-MOUNTAINS = [CRYSTAL, STEVENS, SUMMIT]
+BAKER = "Mt. Baker"
+MISSION_RIDGE = "Mission Ridge"
+WHISTLER = "Whistler"  # in Canada
+WHITE_PASS = "White Pass"
+MOUNTAINS = [CRYSTAL, MISSION_RIDGE, BAKER, STEVENS, SUMMIT, WHISTLER, WHITE_PASS]
+# What to ask a maps app for: "Mt. Baker" alone is the volcano's peak, not the ski area.
+MOUNTAIN_SEARCH = {CRYSTAL: "Crystal Mountain, Washington", STEVENS: "Stevens Pass, Washington",
+                   SUMMIT: "The Summit at Snoqualmie, Washington", BAKER: "Mt. Baker Ski Area, Washington",
+                   MISSION_RIDGE: "Mission Ridge Ski & Board Resort, Washington",
+                   WHISTLER: "Whistler Blackcomb, British Columbia", WHITE_PASS: "White Pass Ski Area, Washington"}
 OFF_CAMPUS = "Off campus (see note)"
 ONLINE = "Online"
 HUB = "The HUB (Husky Union Building)"  # the student union
@@ -307,7 +320,7 @@ LOCATION_COORDS = {
     LAURELHURST: (47.659589, -122.278993),    # 4544 NE 41st St
     RAVENNA: (47.671765, -122.307349),
     # Ski areas: no pin (Play's map is campus and the parks around it), so the maps app finds them by name.
-    CRYSTAL: None, STEVENS: None, SUMMIT: None,
+    **{mountain: None for mountain in MOUNTAINS},
 }
 
 # Open grass/turf areas, good for field sports like soccer and frisbee.
@@ -461,6 +474,13 @@ PLACE_TIPS = {
     ("snow", STEVENS): "About 2 hours' drive. Most weekends and holidays need a parking reservation, free for cars "
                        "with 4 or more people. Check that US 2 is open.",
     ("snow", CRYSTAL): "About 2 hours' drive. Weekend and holiday mornings need a parking reservation.",
+    ("snow", BAKER): "About 3 hours' drive. Day parking has no fee or reservation. On weekends and holidays, get there "
+                     "around 8 AM.",
+    ("snow", MISSION_RIDGE): "About 3 hours' drive, near Wenatchee. Use snow tires and carry chains.",
+    ("snow", WHITE_PASS): "About 3 hours' drive, on US 12. Day parking is free.",
+    ("snow", WHISTLER): "In Canada, about 5 hours' drive plus the border. Everyone should bring a passport, and "
+                        "international students should check if they need a Canadian visa. Winter tires or chains are "
+                        "required.",
     ("pickleball", IMA_NORTH_COURTS): "Court 12 is for pickleball and court 11 is shared with tennis. "
                                       "First come, first served.",
     ("pickleball", IMA): "Indoor pickleball is in Gym B, Thursdays 2-5 PM. Needs an IMA membership.",

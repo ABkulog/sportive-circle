@@ -7,7 +7,7 @@
   <span class="event-emoji" aria-hidden="true">{{ SPORTS[event.sport][:1] }}</span>
   <div>
     <h1>{{ event_title(event) }}</h1>
-    <p class="muted">{{ when }} · {{ event.location }} · {{ people }} going</p>
+    <p class="muted">{{ when }} · {{ place_name(event) }} · {{ people }} going</p>
   </div>
 </header>
 {{ chat_box(messages, poll_url, url_for('social.event_chat', event_id=event.id), not event.cancelled,
