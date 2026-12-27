@@ -39,7 +39,9 @@
     if (!placeTip) return;
     const rule = rules[sport.value];
     placeTip.textContent = (rule && rule.tips[location.value])
-      || (location.value.startsWith("Off campus") ? "Add where in the note, so people can find you." : "");
+      || (!location.value.startsWith("Off campus") ? ""
+        : rule && rule.trip ? "Type the place's name below, so people can see where you're going."
+        : "Add where in the note, so people can find you.");
   }
 
   // "Heads up: check you can use the courts/field/trail then": the word follows the sport.

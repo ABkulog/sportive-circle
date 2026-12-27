@@ -17,10 +17,10 @@
   {% if trips %}
     <ul class="ski-trip-list">
       {% for e in trips %}
-        {# Only the mountain, the day and the seats: names and notes are for students who are signed in #}
+        {# Only where, the day and the seats: names and notes are for students who are signed in #}
         <li class="card ski-trip">
           <a href="{{ signup }}">
-            <strong>{{ e.location }}</strong>
+            <strong>{{ place_name(e).split(' (see note)')[0] }}</strong>
             <span class="muted">{{ e.starts_at|when }}</span>
             <span class="ski-trip-facts">
               {{ e.going_count + e.extra_players }} going{% set rides = ride_note(e) %}{% if rides %} · <strong>{{ rides }}</strong>{% endif %}

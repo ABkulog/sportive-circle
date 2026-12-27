@@ -14,6 +14,7 @@ def everywhere(client, game):
 
 @pytest.mark.parametrize("form, place, name", [
     ({"location": "Stevens Pass"}, "Stevens Pass", "Ski &amp; snowboard trip"),
+    ({"location": "Off campus (see note)", "place_address": "Leavenworth Ski Hill"}, "Leavenworth", "Ski &amp; snowboard trip"),
     ({**TENNIS, "title": ""}, "South Tennis Courts", "Private Tennis game"),
 ])
 def test_outsiders_dont_see_where_a_private_game_is(accounts, client, form, place, name):
@@ -50,3 +51,26 @@ def test_public_games_still_show_their_place(accounts, client):
     person(accounts, "Jo")
     assert "Ski &amp; snowboard trip to Stevens Pass" in client.get("/?scope=all").data.decode()
     assert "travelmode=driving" in client.get(f"/events/{game}").data.decode()
+
+
+@pytest.mark.parametrize("old_name", ["Ski trip to Stevens Pass", "Ski & snowboard trip to Stevens Pass"])
+def test_older_names_we_filled_in_are_hidden_too(app, accounts, client, old_name):
+    person(accounts, "Maya")
+    game = post_trip(client, title=old_name, location="Stevens Pass", **SECRET)
+    person(accounts, "Jo")
+    for url in ("/?scope=all", "/u/1", f"/events/{game}"):
+        page = client.get(url).data.decode()
+        assert "trip to Stevens Pass" not in page, url
+    assert "Ski &amp; snowboard trip" in client.get(f"/events/{game}").data.decode()
+
+
+def test_a_shared_trip_that_turns_private_hides_its_place_in_the_chat():
+    from sportive.social import shared_game
+    from flask import Flask
+    row = {"game_title": "Ski & snowboard trip to Leavenworth Ski Hill", "game_sport": "snow", "game_starts": "2027-01-09 07:00",
+           "game_cancelled": 0, "game_place": "Off campus (see note)", "game_address": "Leavenworth Ski Hill", "event_id": 1}
+    app = Flask(__name__)
+    app.add_url_rule("/events/<int:event_id>", "events.detail", lambda event_id: "")
+    with app.test_request_context():
+        assert shared_game({**row, "game_location": row["game_place"]})["where"] == "Leavenworth Ski Hill"
+        assert "Leavenworth" not in str(shared_game({**row, "game_location": None}))

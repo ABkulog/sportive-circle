@@ -145,6 +145,11 @@ Feature: Games
     When "Jordan" joins Maya's trip and needs a ride
     Then "Jordan" sees "1 car seat open" on Maya's trip
 
+  @FR-PLAY-40
+  Scenario: A ski trip somewhere we don't list shows its name
+    Given "Maya" posts a ski trip off campus and types "Leavenworth Ski Hill"
+    Then "Jordan" sees "trip to Leavenworth Ski Hill" on Maya's trip
+
   @FR-SKI-1
   Scenario: Instagram's link shows the trips to the mountain, not who's going
     Given "Maya" posts a ski trip to "Stevens Pass" and is driving with 2 free seats

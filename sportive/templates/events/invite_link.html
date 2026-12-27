@@ -3,7 +3,7 @@
 {# Private and members-only games keep their place to themselves: a link can be forwarded or previewed by anyone. #}
 {% set hidden = event and (event.is_private or event.members_only) and not event.i_am_going %}
 {% set closed = event and event.members_only and not event.i_am_member %}
-{% block description %}{% if event and not hidden and not closed %}{{ SPORTS[event.sport] }} · {{ event.starts_at|when }} · {{ event.location }}. Join on Sportive Circle, for UW students.{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block description %}{% if event and not hidden and not closed %}{{ SPORTS[event.sport] }} · {{ event.starts_at|when }} · {{ place_name(event) }}. Join on Sportive Circle, for UW students.{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 <div class="card form-card center invite-landing">
@@ -14,7 +14,7 @@
     <p class="invite-game"><strong>A {{ event.club_name }} members' event</strong></p>
     {% else %}
     <p class="invite-game"><strong>{{ event_title(event) }}</strong><br>
-      <span class="muted">{{ event.starts_at|when }} · {{ 'Place shown once you\'re in' if hidden else event.location }}</span></p>
+      <span class="muted">{{ event.starts_at|when }} · {{ 'Place shown once you\'re in' if hidden else place_name(event) }}</span></p>
     {% endif %}
     {% if closed %}<p class="muted">This game is for {{ event.club_name }} members.{% if not g.user %} Sign up anyway and
       you'll be friends with {{ inviter.full_name.split()[0] }}.{% endif %}</p>
