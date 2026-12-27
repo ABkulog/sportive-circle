@@ -309,6 +309,34 @@ def test_an_empty_home_offers_something_to_do(accounts, client, app, monkeypatch
     assert "Post a ski &amp; snowboard trip" not in client.get("/feed").data.decode()   # not in summer
 
 
+def test_nothing_in_your_sports_shows_whats_happening_in_others(accounts, client, app):
+    """FR-FEED-42 (Vince: "if nothing is happening for what u like, just have like a what's happening"): with no
+    games in your sports, Home shows the games coming up in any sport under "What's happening", with one line
+    saying they're not your sports. A sport's own channel still says there's nothing in that sport."""
+    accounts.signup(email="host@uw.edu", sports=("soccer",))
+    me = user_id(app, "host@uw.edu")
+    now = now_local()
+    with app.app_context():
+        db = get_db()
+        db.execute("""INSERT INTO events (host_id, title, sport, location, starts_at, ends_at, skill_level, max_players)
+                      VALUES (?, 'Kickabout at Denny', 'soccer', 'Denny Field', ?, ?, 'All levels', 10)""",
+                   (me, to_db(now + timedelta(days=2)), to_db(now + timedelta(days=2, hours=1))))
+        db.commit()
+    accounts.logout()
+    accounts.signup(email="hooper@uw.edu", sports=("basketball",))
+    page = client.get("/feed").data.decode()
+    assert ">What's happening</h2>" in page and "Nothing in your sports yet, so here's what else is going on." in page
+    assert "Kickabout at Denny" in page and 'href="/?scope=all">Every game on Play' in page
+    assert "Nothing in your sports in the next two weeks yet" not in page
+    channel = client.get("/feed?sport=basketball").data.decode()
+    assert "Kickabout at Denny" not in channel and "Nothing in Basketball in the next two weeks yet." in channel
+    with app.app_context():
+        get_db().execute("UPDATE events SET sport = 'basketball', location = 'IMA (Intramural Activities Building)'")
+        get_db().commit()
+    mine = client.get("/feed").data.decode()                     # once your sport has a game: Coming up, as usual
+    assert ">Coming up</h2>" in mine and ">What's happening</h2>" not in mine
+
+
 def test_ski_trips_come_first_in_coming_up_in_ski_season(accounts, client, app):
     """FR-FEED-41: in ski season a trip to the mountain is listed before a game that starts sooner."""
     from datetime import timedelta

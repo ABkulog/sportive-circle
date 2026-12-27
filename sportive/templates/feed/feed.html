@@ -145,9 +145,14 @@
 
 {% if week %}{# Games, ski trips and club events in the next two weeks, before posts #}
   <section class="this-week" aria-labelledby="this-week-title">
+    {% if others %}{# nothing in your sports: what's on in any sport, said plainly #}
+    <h2 id="this-week-title" class="home-section-title">What's happening</h2>
+    <p class="muted small coming-up-note">Nothing in your sports yet, so here's what else is going on.</p>
+    {% else %}
     <h2 id="this-week-title" class="home-section-title">Coming up{{ ' in ' ~ SPORTS[sport] if sport }}</h2>
+    {% endif %}
     <div class="stack">{% for e in week %}{{ event_card(e) }}{% endfor %}</div>
-    <p class="muted small this-week-more"><a href="{{ url_for('events.feed', **({'sport': sport} if sport else {})) }}">Every game on Play →</a></p>
+    <p class="muted small this-week-more"><a href="{{ url_for('events.feed', **({'sport': sport} if sport else ({'scope': 'all'} if others else {}))) }}">Every game on Play →</a></p>
   </section>
 {% elif not paged and show != 'myclubs' %}{# nothing to join in two weeks: one line and a way to start something #}
   <section class="card coming-up-empty" aria-labelledby="this-week-title">
