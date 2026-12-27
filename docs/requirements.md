@@ -51,6 +51,7 @@ requirements). Every requirement has an ID. The Gherkin scenarios in
 | FR-PROF-6 | Optional pronouns, gender (says it's only used for games open to women or men), and Instagram / Snapchat / TikTok / X usernames right under the bio in Edit profile, shown on the profile only if filled in. | Should | ✅ |
 | FR-PROF-7 | Emails shown to people you've played with are hidden once either of you blocks the other. Top Dawgs ties share a place and medal. | Must | ✅ |
 | FR-PROF-8 | Someone you blocked (or who blocked you) sees only your name and photo, not your bio, pronouns, gender, class year, sports, badges or socials; suspended people's photos aren't served. Pronouns and names can't hide behind invisible or right-to-left characters. Pasted social links keep the full username (long links aren't cut off), pasted short links like vm.tiktok.com/… are refused (a username like maya.co is fine), and long handles wrap on a phone. | Must | ✅ |
+| FR-PROF-9 | **A face on every game** (Vince, Dec 2026: "make the person set up a profile picture so ___ can see who is joining them"): until you add a profile photo, every game you're in asks for one at the top of its page: "So Maya knows who's joining" when you joined, "So players know who's hosting" when you host. **Add photo** comes back to the game; **Not now** hides it for that game only (the next game asks again) and leaves one reminder in the bell, never one per game. A nudge, never a wall: joining and hosting work without a photo. | Must | ✅ |
 
 ### Games and events (EVT)
 

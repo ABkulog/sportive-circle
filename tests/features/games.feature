@@ -171,6 +171,14 @@ Feature: Games
     When "Jordan" opens Home
     Then they see "Nothing in your sports yet, so here's what else is going on."
 
+  @FR-PROF-9
+  Scenario: Joining without a photo asks for one, naming the host
+    Given "Maya" hosts a basketball game tomorrow
+    And "Jordan" has no profile photo
+    When "Jordan" joins Maya's game
+    And "Jordan" opens Maya's game
+    Then they see "So Maya knows who's joining."
+
   @FR-EVT-27
   Scenario: One tap joins every week of a weekly game
     Given "Maya" hosts a basketball game every week for 5 weeks

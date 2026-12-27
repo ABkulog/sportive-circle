@@ -32,14 +32,19 @@
 {% set left = spots_left(event) %}
 {% set is_host = event.host_id == g.user.id %}
 <a class="back-link" href="{{ url_for('events.feed') }}" data-back>← Back</a>
-{% set ask_photo = event.i_am_going and not event.cancelled and not g.user.avatar_updated and not g.user.photo_skipped %}
+{% set ask_photo = event.i_am_going and not event.cancelled and not g.user.avatar_updated
+                  and event.id not in session.get('photo_later', []) %}
 {% if ask_photo %}
-  {# Not asked at sign-up: here a face helps, and "Not now" is remembered. The home screen tip waits its turn. #}
+  {# Every game you're in asks, until you add one (Vince: the host should see who's joining). "Not now" is for this
+     game only. Says who it's for: the host when you join, the players when you host. #}
   <section class="card photo-ask" aria-labelledby="photo-ask-title">
-    <p><strong id="photo-ask-title">Add a photo</strong><br><span class="muted">So people can find you at the game.</span></p>
-    <a class="btn btn-small" href="{{ url_for('profile.photo_upload', next=request.path) }}">Add</a>
+    <p><strong id="photo-ask-title">Add a profile photo</strong><br><span class="muted">
+      {%- if is_host %}So players know who's hosting.{% else %}So {{ event.host_name.split()[0] }} knows who's joining.{% endif -%}
+    </span></p>
+    <a class="btn btn-small" href="{{ url_for('profile.photo_upload', next=request.path) }}">Add photo</a>
     <form method="post" action="{{ url_for('profile.photo_skip') }}">
       {{ csrf_field() }}<input type="hidden" name="next" value="{{ request.path }}">
+      <input type="hidden" name="event_id" value="{{ event.id }}">
       <button class="btn btn-small btn-ghost">Not now</button></form>
   </section>
 {% elif event.i_am_going and first_game %}{{ install_tip(title="Want your games one tap away?") }}{% endif %}

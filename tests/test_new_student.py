@@ -35,8 +35,11 @@ def test_signup_only_asks_what_you_play(accounts, client, app):
         assert get_db().execute("SELECT show_in_sports FROM users").fetchone()[0] == 0
 
 
-def test_the_photo_is_asked_for_on_the_first_game(accounts, client):
-    """Sign-up ends at the code. The first game they're in asks for a photo, and "Not now" is remembered."""
+def test_every_game_asks_for_a_photo_until_you_add_one(accounts, client, app):
+    """FR-PROF-9 (Vince: "make the person set up a profile picture so ___ can see who is joining them"): sign-up
+    ends at the code; every game you join asks for a photo, naming the host ("So Hana knows who's joining"), and a
+    game you host asks "So players know who's hosting". "Not now" hides it for that game only, and leaves one
+    reminder in the bell (never one per game)."""
     accounts.signup(email="host@uw.edu", name="Hana Host")
     first = event_id_from(client.post("/events/new", data=event_form(title="First hoops")))
     second = event_id_from(client.post("/events/new", data=event_form(title="Second hoops")))
@@ -44,19 +47,23 @@ def test_the_photo_is_asked_for_on_the_first_game(accounts, client):
     accounts.signup(email="new@uw.edu", photo=False)
     home = client.get("/")
     assert home.status_code == 200 and b'class="appnav"' in home.data     # the whole app, tabs included
-    assert client.get("/events/new").status_code == 200
-    assert "Add a photo" not in client.get(f"/events/{first}").data.decode()    # only once they're in
+    assert "Add a profile photo" not in client.get(f"/events/{first}").data.decode()    # only once they're in
     client.post(f"/events/{first}/join")
     page = client.get(f"/events/{first}").data.decode()
-    assert "Add a photo" in page and f"/profile/photo?next=/events/{first}" in page
-    assert "Want your games one tap away?" not in page                    # one card at a time
-    done = client.post("/profile/photo/skip", data={"next": f"/events/{first}"})
+    assert "Add a profile photo" in page and "So Hana knows who&#39;s joining." in page.replace("'", "&#39;")
+    assert f"/profile/photo?next=/events/{first}" in page and "Want your games one tap away?" not in page
+    done = client.post("/profile/photo/skip", data={"next": f"/events/{first}", "event_id": first})
     assert done.headers["Location"] == f"/events/{first}"
     page = client.get(f"/events/{first}").data.decode()
-    assert "Add a photo" not in page and "Want your games one tap away?" in page
+    assert "Add a profile photo" not in page and "Want your games one tap away?" in page
     client.post(f"/events/{second}/join")
-    page = client.get(f"/events/{second}").data.decode()
-    assert "Add a photo" not in page and "Want your games one tap away?" not in page    # first game only
+    assert "Add a profile photo" in client.get(f"/events/{second}").data.decode()       # the next game asks again
+    client.post("/profile/photo/skip", data={"next": f"/events/{second}", "event_id": second})
+    mine = event_id_from(client.post("/events/new", data=event_form(title="My run")))
+    assert "So players know who&#39;s hosting." in client.get(f"/events/{mine}").data.decode().replace("'", "&#39;")
+    with app.app_context():
+        me = get_db().execute("SELECT id FROM users WHERE email = 'new@uw.edu'").fetchone()[0]
+        assert get_db().execute("SELECT COUNT(*) FROM notices WHERE user_id = ? AND key = 'tip:photo'", (me,)).fetchone()[0] == 1
 
 
 def test_adding_the_photo_goes_back_to_the_game_that_asked(accounts, client):
@@ -65,7 +72,7 @@ def test_adding_the_photo_goes_back_to_the_game_that_asked(accounts, client):
     done = client.post("/profile/photo", content_type="multipart/form-data",
                        data={"photo": (BytesIO(make_image()), "me.png"), "next": f"/events/{game}"})
     assert done.headers["Location"] == f"/events/{game}"
-    assert "Add a photo" not in client.get(f"/events/{game}").data.decode()
+    assert "Add a profile photo" not in client.get(f"/events/{game}").data.decode()
     assert "evil.example" not in client.get("/profile/photo?next=https://evil.example").data.decode()  # never off-site
     assert client.post("/profile/photo/skip", data={"next": "//evil.example"}).headers["Location"] == "/"
 
