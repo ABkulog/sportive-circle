@@ -2152,3 +2152,20 @@ html, body { overflow-x: clip; }
 .btn-ski { display: inline-flex; align-items: center; gap: 6px; }
 .ski-icons { display: inline-flex; gap: 2px; }
 .ski-icons .icon { width: 24px; height: 24px; }
+
+/* Play: the list leads and the map waits off screen at full size (so it's ready), opening full screen from Map */
+.live-map-wrap.is-tucked:not(.is-full) { position: fixed; left: -200vw; top: 0; width: 100vw; height: 60vh; margin: 0;
+  visibility: hidden; pointer-events: none; }
+.live-map-wrap.is-tucked .map-open { display: none; }
+.live-map-wrap.is-full .map-legend { position: absolute; z-index: 5; left: 12px; right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 8px 12px; border-radius: 12px;
+  background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .15); }
+.games-head-actions { display: inline-flex; gap: 8px; align-items: center; }
+.btn-map { display: inline-flex; align-items: center; gap: 6px; }
+.btn-map .icon { width: 18px; height: 18px; }
+.map-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--purple); color: #fff;
+  font-size: .75rem; display: inline-grid; place-items: center; }
+/* The one-time "texts" prompt on Play: one line with an ✕, not a form above the games */
+.texts-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px;
+  margin: 0 0 12px; border-radius: 12px; background: var(--control); font-weight: 600; font-size: .92rem; }
+.texts-strip form { margin: 0; }

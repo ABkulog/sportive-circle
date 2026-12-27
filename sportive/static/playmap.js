@@ -157,6 +157,11 @@
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && wrap.classList.contains("is-full")) backButton.click();
     });
+    // Play's Map button (the map itself is tucked away until then: the list of games leads)
+    document.querySelectorAll("[data-map-show]").forEach((link) => link.addEventListener("click", (event) => {
+      event.preventDefault();
+      openButton.click();
+    }));
     if (location.hash === "#map") setFull(true);  // a shared link, or coming back to it
   }
   window.addEventListener("load", frame, { once: true });
