@@ -1918,10 +1918,10 @@ def test_clubs_featured_on_landing_and_home(accounts, client, app):
     accounts.logout()
     assert "UW clubs" in client.get("/").data.decode() and "UW Spikeball Club" in client.get("/").data.decode()
     accounts.signup(email="fan@uw.edu", sports=("spikeball",))
-    home = client.get("/feed").data.decode()                        # Clubs for you: on the feed (Play is games)
-    assert "Clubs for you" in home and "UW Spikeball Club" in home
+    home = client.get("/feed").data.decode()                        # Suggested for you: on the feed (Play is games)
+    assert "Suggested for you" in home and "UW Spikeball Club" in home
     client.post(f"/clubs/{_club_id(app)}/join")
-    assert "Clubs for you" not in client.get("/feed").data.decode()     # already joined
+    assert 'aria-label="Clubs"' not in client.get("/feed").data.decode()  # already joined
 
 
 def test_joining_a_club_jumps_to_how_to_join(accounts, client, app):
@@ -8603,9 +8603,9 @@ def test_club_practices_stay_lowkey(accounts, client, app):
     assert public_label("Gym A: Open Rec Basketball") == "Gym A: Open Rec Basketball"
 
 
-def test_a_new_pickup_game_posts_itself_on_home(accounts, client, app):
-    """FR-FEED-39: a new open pickup game shows on Home as one line ("New basketball game at the IMA ...");
-    private games and club events don't."""
+def test_a_new_pickup_game_shows_once_on_home(accounts, client, app):
+    """FR-FEED-39 (Vince: "it says everything twice"): a new open game is a card in Home's Coming up, not also an
+    automatic "New basketball game at the IMA" line under it. Private games stay off Home."""
     accounts.signup(email="host@uw.edu")
     client.post("/events/new", data=event_form(title="Hoops", location="IMA (Intramural Activities Building)",
                                                starts_at=form_time(timedelta(days=2)),
@@ -8616,12 +8616,8 @@ def test_a_new_pickup_game_posts_itself_on_home(accounts, client, app):
     accounts.logout()
     accounts.signup(email="player@uw.edu")
     page = client.get("/feed").data.decode()
-    assert page.count('id="new-game-') == 1 and "New basketball game at the IMA" in page
-    with app.app_context():
-        db = get_db()
-        db.execute("UPDATE events SET created_at = datetime('now', '-4 days')")
-        db.commit()
-    assert 'id="new-game-' not in client.get("/feed").data.decode()               # older than 3 days: gone
+    assert page.count(">Hoops</a>") == 1 and "Secret run" not in page
+    assert 'id="new-game-' not in page and "New basketball game" not in page
 
 
 def test_map_has_the_parks_near_campus_and_a_red_dot_for_many_sports(accounts, client):

@@ -28,6 +28,12 @@
 </section>
 
 <section class="features">
+  {% if ski_season %}
+  <div class="feature">
+    <h3>Going to the mountain?</h3>
+    <p>Ski or snowboard: share a ride to Snoqualmie, Stevens or Crystal. <a href="{{ url_for('events.ski') }}">See trips →</a></p>
+  </div>
+  {% endif %}
   <div class="feature">
     <h3>Short a few players?</h3>
     <p>Post "need 2 for 5v5" in seconds. It shows up at the top of everyone's feed.</p>

@@ -113,42 +113,67 @@
 </div>
 {% endif %}
 
-{% if week %}{# What students and clubs are playing in the next 7 days, before posts and news #}
-  <section class="this-week" aria-labelledby="this-week-title">
-    <h2 id="this-week-title" class="home-section-title">This week in {{ SPORTS[sport] if sport else 'UW sports' }}</h2>
-    <div class="stack">{% for e in week %}{{ event_card(e) }}{% endfor %}</div>
-    <p class="muted small this-week-more"><a href="{{ url_for('events.feed', **({'sport': sport} if sport else {})) }}">Every game on Play →</a></p>
-  </section>
-{% endif %}
-
-{% if club_picks %}
+{% macro suggested_section() %}
+  {# Like Instagram's "Suggested for you": clubs for your sports and people who play them, so the bottom of Home is
+     something to tap instead of an empty page. #}
   <section class="card clubs-for-you" aria-labelledby="clubs-for-you">
-    <h2 id="clubs-for-you" class="home-section-title">Clubs for you</h2>
-    <p class="muted small">Follow a club and its practices, events and posts show up here.</p>
-    <ul class="pick-row">
+    <h2 id="clubs-for-you" class="home-section-title">Suggested for you</h2>
+    {% if club_picks %}
+    <ul class="pick-row" aria-label="Clubs">
       {% for c in club_picks %}
         <li class="pick">
           <a href="{{ url_for('clubs.view', club_id=c.id) }}">{{ club_logo(c, 48) }}<span>{{ c.name }}</span></a>
           <form method="post" action="{{ url_for('clubs.follow', club_id=c.id) }}">
             {{ csrf_field() }}<input type="hidden" name="next" value="/feed">
-            <button class="btn btn-small">+ Follow</button></form>
+            <button class="btn btn-small">Follow</button></form>
         </li>
       {% endfor %}
     </ul>
+    {% endif %}
+    {% if people_picks %}
+    <ul class="pick-row" aria-label="People">
+      {% for p in people_picks %}
+        <li class="pick">
+          <a href="{{ url_for('profile.view', user_id=p.id) }}">{{ avatar(p.id, p.full_name, p.avatar_updated, 48) }}<span>{{ p.full_name }}</span></a>
+        </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small this-week-more"><a href="{{ url_for('search.search') }}">See more →</a></p>
+  </section>
+{% endmacro %}
+
+{% if week %}{# Games, ski trips and club events in the next two weeks, before posts #}
+  <section class="this-week" aria-labelledby="this-week-title">
+    <h2 id="this-week-title" class="home-section-title">Coming up{{ ' in ' ~ SPORTS[sport] if sport }}</h2>
+    <div class="stack">{% for e in week %}{{ event_card(e) }}{% endfor %}</div>
+    <p class="muted small this-week-more"><a href="{{ url_for('events.feed', **({'sport': sport} if sport else {})) }}">Every game on Play →</a></p>
+  </section>
+{% elif not paged and show != 'myclubs' %}{# nothing to join in two weeks: one line and a way to start something #}
+  <section class="card coming-up-empty" aria-labelledby="this-week-title">
+    <h2 id="this-week-title" class="home-section-title">Coming up</h2>
+    <p class="muted">Nothing in {{ SPORTS[sport] if sport else 'your sports' }} in the next two weeks yet.</p>
+    <p class="coming-up-actions">
+      <a class="btn btn-small" href="{{ url_for('events.create', sport=sport or None) }}">Post a game</a>
+      {% if ski_season and sport in (None, SKI_SPORT) %}<a class="btn btn-small btn-ghost" href="{{ url_for('events.create', sport=SKI_SPORT) }}">Post a ski &amp; snowboard trip</a>{% endif %}
+    </p>
   </section>
 {% endif %}
+
+{% if club_picks and not people_picks and not thin %}{{ suggested_section() }}{% endif %}
 
 <div class="stack feed" id="feed-list" data-pull-refresh>
   {% for item in items %}
     {{ feed_item(item, photos) }}
-  {% else %}
+  {% else %}{% if not week and not club_picks and not people_picks %}{# (Coming up or suggestions already fill the page) #}
     <div class="card empty">
       <p><strong>Nothing here yet.</strong></p>
       {% if people_posting() %}<p class="muted">Be the first: post a plan, a PR or a question{{ ' about ' ~ SPORTS[sport] if sport }}.</p>
-      {% else %}<p class="muted">Clubs' posts and Husky news show up here. <a href="{{ url_for('events.create') }}">Start a game →</a></p>{% endif %}
-    </div>
+      {% else %}<p class="muted">Posts from clubs you follow show up here.</p>{% endif %}
+    </div>{% endif %}
   {% endfor %}
 </div>
+{% if thin and (club_picks or people_picks) %}{{ suggested_section() }}{% endif %}
 {% if older %}
   <p class="more"><a class="btn btn-ghost" href="{{ url_for('posts.feed', sport=sport, before=older) }}">Show older</a></p>
 {% endif %}

@@ -459,6 +459,10 @@ TRIP_SPORTS = ("snow",)
 TRIP_START, TRIP_HOURS = "07:00", 10
 RIDES = {"driving": "I'm driving", "need": "Need a ride", "meet": "Meeting there"}
 MAX_RIDE_SEATS = 7
+# When the mountains near Seattle are open (roughly December to April): Play gets a "Mountain" chip, trips go first
+# in Home's "Coming up", and the empty Coming up card offers a ski trip.
+SKI_SEASON_MONTHS = (12, 1, 2, 3, 4)
+SKI_SPORT = "snow"
 
 # "Need players" quick posts: (minutes from now, label)
 QUICK_START_OPTIONS = [(0, "Right now"), (15, "In 15 min"), (30, "In 30 min"), (60, "In 1 hour"), (120, "In 2 hours")]

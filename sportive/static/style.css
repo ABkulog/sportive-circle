@@ -2123,3 +2123,20 @@ html, body { overflow-x: clip; }
 .ride-form { display: grid; gap: 8px; margin: 14px 0; text-align: left; scroll-margin-top: 80px; }
 .ride-title { margin: 0; }
 .ride-of { font-size: .85rem; }
+
+/* Home: nothing coming up in two weeks: one line and a way to start something */
+.coming-up-empty { margin-bottom: 12px; }
+.coming-up-empty .home-section-title { margin-top: 0; }
+.coming-up-empty p { margin: 4px 0 0; }
+.coming-up-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px !important; }
+.clubs-for-you .pick-row + .pick-row { margin-top: 14px; }
+
+/* sportivecircle.com/ski: the Instagram link for ski season */
+.ski-trips, .ski-mountains { margin-top: 20px; }
+.ski-trip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ski-trip { padding: 0; }
+.ski-trip a { display: grid; gap: 2px; padding: 14px 16px; color: var(--text); }
+.ski-trip-facts { font-size: .92rem; }
+.ski-mountain-list { margin: 0; display: grid; gap: 12px; }
+.ski-mountain-list dt { font-weight: 700; }
+.ski-mountain-list dd { margin: 2px 0 0; font-size: .92rem; }

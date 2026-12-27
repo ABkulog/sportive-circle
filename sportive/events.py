@@ -14,7 +14,8 @@ from .clubs import featured_clubs
 from .constants import (DEFAULT_MAX_HOURS, DEFAULT_PLAYERS, LOCATION_COORDS, OFF_CAMPUS, OPEN_TO_GENDERS, OPEN_TO_LABELS, OPEN_TO_PHRASE,
                         STATED_GENDERS, LOCATIONS, QUICK_DURATIONS, QUICK_START_OPTIONS,
                         SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS, SPORT_MAX_HOURS, MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS, sport_mark,
-                        MAX_RIDE_SEATS, MOUNTAIN_SEARCH, MOUNTAINS, RIDES, TRIP_HOURS, TRIP_SPORTS, TRIP_START)
+                        MAX_RIDE_SEATS, MOUNTAIN_SEARCH, MOUNTAINS, PLACE_TIPS, RIDES, SKI_SEASON_MONTHS, SKI_SPORT,
+                        TRIP_HOURS, TRIP_SPORTS, TRIP_START)
 from .db import get_db, user_sports
 from .invites import (HELD, MAX_PARTY, count_wrong_password, held_spots, hold_minutes_left, hold_spots,
                       holds_for_others, invited_too_often, my_invite, now_param, pending_invites, requested_invites, team_counts, too_many_password_tries)
@@ -178,13 +179,21 @@ def can_quick_join(event):
             and (event["i_am_invited"] or (not event["is_private"] and spots_left(event) != 0)))
 
 
+def filled_in_title(event):
+    """Its name is the one we filled in from its place, not the host's own words. (Trips posted before Dec 27, 2026
+    were called "Ski trip to ...".)"""
+    name = default_title(event["sport"], place_name(event))
+    return event["title"] in (name, name.replace("Ski & snowboard trip", "Ski trip", 1))
+
+
 def event_title(event):
     """Need-players posts show a live count ("Need 2 more for Soccer") instead of the saved title."""
     sport = SPORTS[event["sport"]]
     if not event["is_quick"]:
-        if event["is_private"] and event["title"] == default_title(event["sport"], place_name(event)):
+        trip = event["sport"] in TRIP_SPORTS
+        if filled_in_title(event) and (event["is_private"] or (trip and not can_see_place(event))):
             # "Tennis at the IMA" was filled in for the host, and a private game's place isn't for everyone
-            return "Ski trip" if event["sport"] in TRIP_SPORTS else f"Private {sport} game"
+            return "Ski & snowboard trip" if trip else f"Private {sport} game"
         return event["title"]
     if event["cancelled"] or from_db(event["ends_at"]) < now_local():
         return f"{sport} pickup game"
@@ -609,7 +618,8 @@ def celebrate_progress(user_id):
 @bp.route("/")
 def feed():
     if g.user is None:
-        return render_template("landing.html", clubs=featured_clubs(), games_this_week=games_played_this_week())
+        return render_template("landing.html", clubs=featured_clubs(), games_this_week=games_played_this_week(),
+                               ski_season=now_local().month in SKI_SEASON_MONTHS)
 
     my_sports = user_sports(g.user["id"])
     filters = {key: request.args.get(key, "") for key in ("scope", "sport", "location", "skill", "when", "open")}
@@ -707,7 +717,7 @@ def feed():
                            filters=filters, my_sports=my_sports, nothing_in_mine=nothing_in_mine, up_next=up_next[0] if up_next else None,
                            month_name=now.strftime("%B"), more_page=more_page, capped=capped,
                            top_dawgs=top_dawgs(now=now, viewer=g.user["id"]), top_dawgs_from=TOP_DAWGS_SHOW_FROM,
-                           texts_card=show_texts_card(),
+                           texts_card=show_texts_card(), ski_season=now.month in SKI_SEASON_MONTHS,
                            map_pins=game_pins(live_games(now), now), spot_pins=spot_pins(now))
 
 
@@ -749,7 +759,7 @@ def read_event_form(form, event=None):
     if skill_level not in SKILL_LEVELS:
         return None, "Please choose a skill level."
     place = place_name({"sport": sport, "location": location, "place_address": place_address})
-    if event is not None and title == default_title(event["sport"], place_name(event)):
+    if event is not None and title == event["title"] and filled_in_title(event):
         title = ""  # a name we filled in follows the place when the host moves the game
     title = title or default_title(sport, place)
     try:
@@ -847,7 +857,7 @@ def default_title(sport, location):
     """A name for games created without one: "Basketball at the IMA", "Soccer at Denny Field"."""
     if sport in TRIP_SPORTS:
         where = location[0].lower() + location[1:] if location.startswith("The ") else location
-        return "Ski trip" if location == OFF_CAMPUS else f"Ski trip to {where}"
+        return "Ski & snowboard trip" if location == OFF_CAMPUS else f"Ski & snowboard trip to {where}"
     place = location.split(" (")[0]
     place = {"IMA": "the IMA", "Online": "online"}.get(place, place)
     if place.startswith("The "):  # "at the HUB", "at the Quad"
@@ -895,6 +905,30 @@ def default_times(sport=""):
         return start.strftime("%Y-%m-%dT%H:%M"), (start + timedelta(hours=TRIP_HOURS)).strftime("%Y-%m-%dT%H:%M")
     start = (now_local() + timedelta(hours=1)).replace(minute=0)
     return start.strftime("%Y-%m-%dT%H:%M"), (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+
+
+SKI_PAGE_DAYS = 21  # trips shown on /ski: the next three weekends
+SKI_PAGE_TRIPS = 6
+
+
+@bp.route("/ski")
+def ski():
+    """sportivecircle.com/ski, the link in our Instagram bio for ski season: rides and crews to the mountain, for
+    skiing and snowboarding. Logged in, it's Play's Mountain chip. Logged out, one screen: the trips coming up
+    (where, day, seats left; never names, titles or notes), the drive and parking for each mountain, and one
+    button. Signing up from here picks Skiing / Snowboarding and lands on the trips."""
+    trips_page = url_for("events.feed", scope="all", sport=SKI_SPORT)
+    if g.user is not None:
+        return redirect(trips_page)
+    now = now_local()
+    trips = query_events(["e.sport = :sport", "e.cancelled = 0", "e.ends_at >= :now", "e.starts_at < :until",
+                          "e.is_private = 0", "e.members_only = 0", SHOWN_UNLESS_FULL],
+                         {"sport": SKI_SPORT, "now": to_db(now), "until": to_db(now + timedelta(days=SKI_PAGE_DAYS))},
+                         limit=SKI_PAGE_TRIPS)
+    mountains = [(place, PLACE_TIPS.get((SKI_SPORT, place), "")) for place in MOUNTAINS]
+    return render_template("events/ski.html", trips=trips, mountains=mountains,
+                           signup=url_for("auth.signup", sport=SKI_SPORT, next=trips_page),
+                           login=url_for("auth.login", next=trips_page))
 
 
 @bp.route("/events/new", methods=("GET", "POST"))
@@ -1015,6 +1049,8 @@ def play_again_form(event_id):
     played.add(event["host_id"])
     friends = [str(f["id"]) for f in friends_of(g.user["id"]) if f["id"] in played and f["id"] != g.user["id"]]
     return MultiDict([("title", event["title"]), ("sport", event["sport"]), ("location", event["location"]),
+                      ("place_address", event["place_address"]),
+                      ("pin", f"{event['place_lat']},{event['place_lng']}" if event["place_lat"] is not None else ""),
                       ("skill_level", event["skill_level"]), ("open_to", event["open_to"]),
                       ("players", str(event["max_players"] or "")), ("note", event["note"] or ""),
                       ("starts_at", first.strftime("%Y-%m-%dT%H:%M")), ("ends_at", last.strftime("%Y-%m-%dT%H:%M")),
@@ -1040,7 +1076,8 @@ def update_club_post(event, data):
             was = (bool(event["members_only"]), bool(event["is_private"]))
             if was == (bool(data.get("members_only")), bool(data.get("is_private"))):
                 continue
-            data = {**data, "title": event["title"], "location": event["location"], "starts_at": event["starts_at"]}
+            data = {**data, "title": event["title"], "location": event["location"],
+                    "place_address": event["place_address"], "starts_at": event["starts_at"]}
         db.execute("UPDATE club_posts SET body = ? WHERE id = ?", (club_event_text(data, post["weeks"]), post["id"]))
 
 
@@ -1062,9 +1099,9 @@ def club_event_text(data, repeat):
     if repeat > 1:
         starts = from_db(data["starts_at"])
         text = (f"New: {data['title']}, every {starts.strftime('%A')} at {fmt_clock(data['starts_at'])} "
-                f"for {repeat} weeks, starting {when} · {data['location']}")
+                f"for {repeat} weeks, starting {when} · {place_name(data)}")
     else:
-        text = f"New event: {data['title']} · {when} · {data['location']}"
+        text = f"New event: {data['title']} · {when} · {place_name(data)}"
     return welcome + text
 
 

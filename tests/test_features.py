@@ -653,6 +653,18 @@ def give_tester(world, admin, name):
               person.client)
 
 
+@when("a visitor opens the ski page")
+def visitor_ski(world):
+    client = world.app.test_client()
+    world.saw(client.get("/ski"), client)
+
+
+@when(parsers.parse('"{name}" opens Home'))
+def opens_home(world, name):
+    person = world.person(name)
+    world.saw(person.client.get("/feed"), person.client)
+
+
 @when("a visitor opens the home page")
 def visitor_home(world):
     client = world.app.test_client()

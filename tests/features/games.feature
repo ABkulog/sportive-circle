@@ -148,7 +148,22 @@ Feature: Games
   @FR-PLAY-40
   Scenario: A ski trip somewhere we don't list shows its name
     Given "Maya" posts a ski trip off campus and types "Leavenworth Ski Hill"
-    Then "Jordan" sees "Ski trip to Leavenworth Ski Hill" on Maya's trip
+    Then "Jordan" sees "trip to Leavenworth Ski Hill" on Maya's trip
+
+  @FR-SKI-1
+  Scenario: Instagram's link shows the trips to the mountain, not who's going
+    Given "Maya" posts a ski trip to "Stevens Pass" and is driving with 2 free seats
+    When a visitor opens the ski page
+    Then they see "Stevens Pass"
+    And they see "2 car seats open"
+    And they don't see "Maya"
+
+  @FR-FEED-41
+  Scenario: Home is about playing, not varsity news
+    When "Jordan" opens Home
+    Then they see "Coming up"
+    And they see "Post a game"
+    And they don't see "GoHuskies"
 
   @FR-EVT-27
   Scenario: One tap joins every week of a weekly game

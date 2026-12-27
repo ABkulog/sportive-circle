@@ -15,7 +15,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, r
                    request, session, url_for)
 
 from .auth import login_required, safe_next
-from .constants import sport_mark
+from .constants import SPORTS, TRIP_SPORTS, sport_mark
 from .db import get_db
 from markupsafe import Markup, escape
 
@@ -293,7 +293,15 @@ def shared_game(row):
     """The game card on a message sent with "Send to friends" (None for ordinary messages)."""
     if "game_title" not in row.keys() or row["game_title"] is None:
         return None
-    return {"title": row["game_title"], "when": fmt_when(row["game_starts"]), "where": row["game_location"] or "Place shown in the game",
+    from .events import filled_in_title, place_name  # events.py imports this module
+    game = {"title": row["game_title"], "sport": row["game_sport"], "location": row["game_place"],
+            "place_address": row["game_address"]}
+    title, where = row["game_title"], place_name(game)
+    if not row["game_location"]:  # private or members-only now: a name we filled in would say where it is
+        where = "Place shown in the game"
+        if filled_in_title(game):
+            title = "Ski & snowboard trip" if row["game_sport"] in TRIP_SPORTS else f"{SPORTS[row['game_sport']]} game"
+    return {"title": title, "when": fmt_when(row["game_starts"]), "where": where,
             "emoji": sport_mark(row["game_sport"]), "cancelled": bool(row["game_cancelled"]),
             "url": url_for("events.detail", event_id=row["event_id"])}
 
@@ -600,7 +608,8 @@ def _thread_rows(me, other, after=0):
                SELECT m.*, u.full_name, u.avatar_updated, ge.title AS game_title, ge.sport AS game_sport,
                       ge.starts_at AS game_starts, ge.cancelled AS game_cancelled,
                       -- the card is in a chat: a game that's since become private or members-only keeps its place inside
-                      CASE WHEN ge.is_private = 0 AND ge.members_only = 0 THEN ge.location END AS game_location
+                      CASE WHEN ge.is_private = 0 AND ge.members_only = 0 THEN ge.location END AS game_location,
+                      ge.location AS game_place, ge.place_address AS game_address
                FROM direct_messages m JOIN users u ON u.id = m.sender_id
                LEFT JOIN events ge ON ge.id = m.event_id
                WHERE m.id > ? AND ((m.sender_id = ? AND m.recipient_id = ?) OR (m.sender_id = ? AND m.recipient_id = ?))

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Rides to the mountain: ski and snowboard trips{% endblock %}
+{# What a group chat or Instagram shows when sportivecircle.com/ski is shared #}
+{% block description %}UW students sharing rides to Snoqualmie, Stevens Pass and Crystal. Skiing or snowboarding: find a car or fill your seats.{% endblock %}
+{% block content %}
+<section class="hero husky-hero ski-hero">
+  <h1>Rides to the mountain.<br><span class="gold">Ski or snowboard.</span></h1>
+  <p class="lead">UW students going to Snoqualmie, Stevens and Crystal. Driving? Fill your seats and split gas. No car? Join one.</p>
+  <div class="hero-actions">
+    <a class="btn btn-large btn-on-purple" href="{{ signup }}">Sign up with your UW email</a>
+    <a class="btn btn-large btn-outline-light" href="{{ login }}">Log in</a>
+  </div>
+</section>
+
+<section class="ski-trips" aria-labelledby="ski-trips-title">
+  <h2 class="home-section-title" id="ski-trips-title">Trips coming up</h2>
+  {% if trips %}
+    <ul class="ski-trip-list">
+      {% for e in trips %}
+        {# Only where, the day and the seats: names and notes are for students who are signed in #}
+        <li class="card ski-trip">
+          <a href="{{ signup }}">
+            <strong>{{ place_name(e).split(' (see note)')[0] }}</strong>
+            <span class="muted">{{ e.starts_at|when }}</span>
+            <span class="ski-trip-facts">
+              {{ e.going_count + e.extra_players }} going{% set rides = ride_note(e) %}{% if rides %} · <strong>{{ rides }}</strong>{% endif %}
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="card muted">No trips posted for the next few weekends yet. Sign up and post the first one.</p>
+  {% endif %}
+</section>
+
+<section class="ski-mountains" aria-labelledby="ski-mountains-title">
+  <h2 class="home-section-title" id="ski-mountains-title">The mountains</h2>
+  <dl class="ski-mountain-list">
+    {% for place, tip in mountains %}
+      <div><dt>{{ place }}</dt>{% if tip %}<dd class="muted">{{ tip }}</dd>{% endif %}</div>
+    {% endfor %}
+  </dl>
+</section>
+{% endblock %}
