@@ -2,8 +2,8 @@
 
 People post with a sport tag (words, up to 10 photos), and a post can be a plan ("hiking Mt Si tomorrow, have a
 car, need 2"): a real game behind the scenes, so "I'm in" gives it a headcount, a group chat and a reminder.
-The feed mixes those posts with club posts and updates and Husky news, for the sports you picked. (Games people
-post on their own are on Play: the feed is for posts.) Tapping a sport tag shows just that sport (its "channel").
+The feed mixes those posts with club posts and updates, for the sports you picked. Games are in "Coming up" at the
+top of Home and on Play, never repeated as posts. (Husky news is off unless HOME_NEWS is set.) Tapping a sport tag shows just that sport (its "channel").
 """
 from datetime import timedelta
 import json
@@ -17,7 +17,7 @@ from werkzeug.datastructures import MultiDict
 
 from .auth import login_required, safe_next
 from .clubs import MEMBER_ROLES, can_post_as, clubs_of, poster_clubs
-from .constants import LOCATIONS, OFF_CAMPUS, ONLINE, SPORTS, TRIP_SPORTS, sport_mark
+from .constants import LOCATIONS, SKI_SEASON_MONTHS, SPORTS, TRIP_SPORTS, sport_mark
 from .db import get_db, user_sports
 from .events import (MEMBERS_ONLY_FOR_MEMBERS, NOT_BLOCKED, insert_event, posting_too_fast, query_events,
                      read_event_form)
@@ -153,14 +153,14 @@ def feed_items(sport=None, before=None, limit=PAGE):
                 ORDER BY cp.created_at DESC, cp.id DESC LIMIT :limit""", params).fetchall():
         items.append({"kind": "club_post", "at": row["created_at"], "club_post": row})
 
-    # 3. Automatic one-liners for new pickup games ("🏀 New pickup game at the IMA tonight"): students' own posts are
-    # paused, so this is how a new game reaches Home. Open games only (not private, not a club's), not over yet.
-    items += new_game_items(sports, params["before"], params["limit"])
+    # Games aren't repeated as automatic "New basketball game at the IMA" lines: they're cards in "Coming up" at the
+    # top of Home, so the feed says each one once.
 
-    # 4. Husky news: scores and results from UW's teams in these sports (from GoHuskies.com). In a sport's channel
-    # it's mixed in by time; in the main feed it comes after what students and clubs posted (added at the end).
+    # Husky news (GoHuskies.com) only if HOME_NEWS is on: Home is for what students can play, not varsity results.
+    # In a sport's channel it's mixed in by time; in the main feed it comes after what students and clubs posted.
+    home_news = current_app.config.get("HOME_NEWS", False)
     from .news import feed_news
-    if sport:
+    if sport and home_news:
         items += feed_news(sports, params["before"], params["limit"], channel=True)
 
     items.sort(key=_order, reverse=True)
@@ -174,7 +174,7 @@ def feed_items(sport=None, before=None, limit=PAGE):
         on_page = sum(1 for i in items[:limit] if i["at"] == last)
         older = f"{last}|{on_page + (shown_in_minute if last == before else 0)}"
     items = items[:limit]
-    if not sport and older is None:  # the last page of posts: Husky news fills the rest, newest first
+    if home_news and not sport and older is None:  # the last page of posts: Husky news fills the rest, newest first
         news = feed_news(sports, params["before"], limit, channel=False)
         news.sort(key=_order, reverse=True)
         items += news[:max(limit - len(items), 3)]
@@ -312,9 +312,13 @@ def feed():
         photos = photos_of([i["post"]["id"] for i in items if i["kind"] == "post"])
     from .clubs import suggested_clubs  # "Clubs for you" until you follow one: clubs fill the feed
     in_a_club = get_db().execute("SELECT 1 FROM club_members WHERE user_id = ?", (g.user["id"],)).fetchone()
-    club_picks = [] if in_a_club or before else suggested_clubs(g.user["id"], user_sports(g.user["id"]), limit=6)
+    # "Suggested for you" (like Instagram's): clubs for your sports until you follow one, and whenever the feed is
+    # thin, so the bottom of Home is something to tap instead of an empty page. People who play your sports too.
+    thin = not before and not show and len(items) < THIN_FEED
+    club_picks = [] if before or (in_a_club and not thin) else suggested_clubs(g.user["id"], user_sports(g.user["id"]), limit=6)
+    people_picks = people_to_suggest(g.user["id"], sport) if thin else []
     post_event = _postable_event(request.args.get("event", type=int))  # "📣 Post this event" (the event's page)
-    week = this_week(sport) if not before and show != "myclubs" else []
+    week = coming_up(sport) if not before and show != "myclubs" else []
     if not sport and not before and not show:
         from .notifications import mark_seen  # (notifications.py is loaded after this module)
         mark_seen("feed_posts")  # the new-posts number on Home is cleared once you've seen the top of your feed
@@ -325,73 +329,66 @@ def feed():
                            min_start=now_local().strftime("%Y-%m-%dT%H:%M"),
                            as_club=request.args.get("as", type=int) or (post_event["club_id"] if post_event
                                                                          and post_event["club_id"] else None),
-                           post_event=post_event, member_roles=MEMBER_ROLES, club_picks=club_picks, week=week,
+                           post_event=post_event, member_roles=MEMBER_ROLES, club_picks=club_picks, people_picks=people_picks, week=week, thin=thin, paged=bool(before),
+                           ski_season=now_local().month in SKI_SEASON_MONTHS,
                            can_open_sheet=bool(current_app.config.get("PEOPLE_POSTING", False) or post_event
                                                or poster_clubs(g.user["id"])))
 
 
-NEW_GAME_DAYS = 3  # a new pickup game is announced on Home for this long after it's posted (or until it ends)
+THIN_FEED = 5  # fewer posts than this on Home: "Suggested for you" fills the space below them
+PEOPLE_PICKS = 6
 
 
-def day_word(starts, now):
-    """'tonight', 'today', 'tomorrow' or 'on Saturday', for a one-line announcement."""
-    days = (starts.date() - now.date()).days
-    if days <= 0:
-        return "tonight" if starts.hour >= 17 else "today"
-    return "tomorrow" if days == 1 else f"on {starts.strftime('%A')}"
+def people_to_suggest(me, sport=None):
+    """Up to 6 people for "Suggested for you" on Home: friends of friends and people you've played with first,
+    then students who play your sports and said they can be found that way. Never friends, blocked people or
+    anyone with a request pending (friend_suggestions and players_of leave those out or are filtered here)."""
+    from .social import friend_suggestions, players_of
+    picks, seen = [], {me}
+    for person in friend_suggestions(me):
+        if person["id"] not in seen:
+            picks.append(dict(person))
+            seen.add(person["id"])
+    if len(picks) < PEOPLE_PICKS:
+        friends = {row["id"] for row in friends_of(me)}
+        pending = {row[0] for row in get_db().execute(
+            """SELECT CASE WHEN requester_id = :me THEN addressee_id ELSE requester_id END FROM friendships
+               WHERE status = 'pending' AND (requester_id = :me OR addressee_id = :me)""", {"me": me})}
+        for person in players_of(me, [sport] if sport else user_sports(me), limit=PEOPLE_PICKS * 2):
+            if person["id"] not in seen and person["id"] not in friends and person["id"] not in pending:
+                picks.append(person)
+                seen.add(person["id"])
+    return picks[:PEOPLE_PICKS]
 
 
-def place_phrase(location):
-    """'the IMA', 'Denny Field', 'off campus': a place in the middle of a sentence."""
-    from .placehours import _name
-    if location == OFF_CAMPUS:
-        return "off campus"
-    if location == ONLINE:
-        return "online"
-    name = _name(location)[0]
-    return "the " + name[4:] if name.startswith("The ") else name
+COMING_UP = 4         # games, ski trips and club events in "Coming up" at the top of Home
+COMING_UP_DAYS = 14   # two weeks ahead, not one: over breaks and quiet weeks Home still has something to join
 
 
-def new_game_items(sports, before, limit):
-    """Pickup games posted in the last few days that anyone could join, as feed items (kind 'new_game')."""
-    from .events import SHOWN_UNLESS_FULL, default_title, games_open_to_me
-    from .timeutil import from_db, from_sqlite_utc
-    now = now_local()
-    params = {"now": to_db(now)}
-    in_sports = _sports_clause("e.sport", sports, params)
-    rows = query_events(
-        ["e.cancelled = 0", "e.club_id IS NULL", "e.is_private = 0", "e.ends_at >= :now", in_sports,
-         f"e.created_at >= datetime('now', '-{NEW_GAME_DAYS} days')", NOT_BLOCKED, games_open_to_me(),
-         SHOWN_UNLESS_FULL], {**params, "hold_now": to_db(now)}, limit=limit)
-    items = []
-    for e in rows:
-        at = to_db(from_sqlite_utc(e["created_at"]))
-        if at <= before:
-            starts = from_db(e["starts_at"])
-            items.append({"kind": "new_game", "at": at, "event": e,
-                          "line": f"New {default_title(e['sport'], e['location']).replace('Ski', 'ski', 1)} {day_word(starts, now)}"
-                                  if e["sport"] in TRIP_SPORTS else
-                                  f"New {SPORTS.get(e['sport'], '').lower()} game at "
-                                  f"{place_phrase(e['location'])} {day_word(starts, now)}"})
-    return items
-
-
-THIS_WEEK = 3  # games and club events in "This week" at the top of Home
-
-
-def this_week(sport=None):
-    """The top of Home: pickup games and club events in the next 7 days for your sports (or one sport), soonest
-    first, that you could join: open to you, not full, not private, not on hold."""
+def coming_up(sport=None):
+    """The top of Home: pickup games, ski trips and club events in the next two weeks for your sports (or one
+    sport) that you could join: open to you, not full, not private, not on hold. Soonest first, except that in ski
+    season the trips to the mountain come first (that's what students come for in winter)."""
     from .events import SHOWN_UNLESS_FULL, games_open_to_me
     sports = [sport] if sport else user_sports(g.user["id"])
     now = now_local()
-    where = ["e.cancelled = 0", "e.ends_at >= :now", "e.starts_at < :week", "e.is_private = 0", NOT_BLOCKED,
+    where = ["e.cancelled = 0", "e.ends_at >= :now", "e.starts_at < :until", "e.is_private = 0", NOT_BLOCKED,
              games_open_to_me(), MEMBERS_ONLY_FOR_MEMBERS, SHOWN_UNLESS_FULL]
-    params = {"now": to_db(now), "week": to_db(now + timedelta(days=7))}
+    params = {"now": to_db(now), "until": to_db(now + timedelta(days=COMING_UP_DAYS))}
     if sports:
         where.append(f"e.sport IN ({', '.join(f':tw{i}' for i in range(len(sports)))})")
         params.update({f"tw{i}": key for i, key in enumerate(sports)})
-    return query_events(where, params, limit=THIS_WEEK)
+    if now.month not in SKI_SEASON_MONTHS:
+        return query_events(where, params, limit=COMING_UP)
+    trips = [key for key in TRIP_SPORTS if not sports or key in sports]
+    if not trips:
+        return query_events(where, params, limit=COMING_UP)
+    marks = ", ".join(f":trip{i}" for i in range(len(trips)))
+    params.update({f"trip{i}": key for i, key in enumerate(trips)})
+    first = query_events([*where, f"e.sport IN ({marks})"], params, limit=COMING_UP)
+    rest = query_events([*where, f"e.sport NOT IN ({marks})"], params, limit=COMING_UP - len(first)) \
+        if len(first) < COMING_UP else []
+    return [*first, *rest]
 
 
 def posts_by(user_id, limit=10):

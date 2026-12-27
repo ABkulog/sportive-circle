@@ -48,7 +48,7 @@ def test_seats_count_down_as_people_need_rides(app, accounts, client):
     person(accounts, "Maya")
     trip = post_trip(client, ride="driving", ride_seats="2")
     page = client.get(f"/events/{trip}").data.decode()
-    assert "Ski trip to the Summit at Snoqualmie" in page and "Driving, 2 seats" in page and "2 car seats open" in page
+    assert "Ski &amp; snowboard trip to the Summit at Snoqualmie" in page and "Driving, 2 seats" in page and "2 car seats open" in page
     assert "carpool" not in page and "4 or more people may park free" in page
     for name, note in (("Jo", "1 car seat open"), ("Sam", ""), ("Lee", "1 needs a ride")):
         person(accounts, name)
@@ -117,7 +117,7 @@ def test_the_reminder_comes_the_evening_before(app, accounts, client, monkeypatc
         get_db().commit()
         reminders.send_due_reminders()
         reminders.send_due_reminders()  # never twice
-    assert sent == ([f"Ski trip to the Summit at Snoqualmie {subject}"] if subject else [])
+    assert sent == ([f"Ski & snowboard trip to the Summit at Snoqualmie {subject}"] if subject else [])
 
 
 def test_only_trips_offer_the_evening_before_and_it_follows_the_sport(app, accounts, client):
@@ -131,10 +131,60 @@ def test_only_trips_offer_the_evening_before_and_it_follows_the_sport(app, accou
     assert rsvps(app, trip)[0][2] == 720
 
 
-def test_home_announces_a_trip_not_a_game(app, accounts, client):
+def test_home_shows_a_trip_once_in_coming_up(app, accounts, client):
+    """FR-FEED-41: a ski trip is a "Ski & snowboard trip" card in Home's Coming up, not a "New ski trip" line too."""
     from sportive.events import default_title
-    assert default_title("snow", "Off campus (see note)") == "Ski trip"
+    assert default_title("snow", "Off campus (see note)") == "Ski & snowboard trip"
     person(accounts, "Maya")
     post_trip(client, starts_at=at(1, "07:00"), ends_at=at(1, "17:00"))
     person(accounts, "Jo")
-    assert "New ski trip to the Summit at Snoqualmie tomorrow" in client.get("/feed").data.decode()
+    page = client.get("/feed").data.decode()
+    coming = page[page.index('id="this-week-title"'):page.index("Every game on Play")]
+    assert "Ski &amp; snowboard trip to the Summit at Snoqualmie" in coming and "New ski" not in page
+    assert page.count(">Ski &amp; snowboard trip to the Summit at Snoqualmie</a>") == 1
+
+
+def test_the_ski_page_shows_trips_without_names_and_one_button(app, accounts, client):
+    """FR-SKI-1: sportivecircle.com/ski (the Instagram link in ski season) shows the trips coming up to visitors:
+    the mountain, the day, how many are going and the seats left, never who's going or what hosts wrote. Private
+    trips aren't listed. Signed in, it's Play's Mountain chip."""
+    person(accounts, "Maya")
+    post_trip(client, title="Maya's secret powder day", note="Pickup at Elm Hall", ride="driving", ride_seats="3")
+    post_trip(client, location="Crystal Mountain", is_private="1", password="powder-123")
+    accounts.logout()
+    page = client.get("/ski").data.decode()
+    assert "Rides to the mountain." in page and SUMMIT in page and "3 car seats open" in page and "1 going" in page
+    assert "Maya" not in page and "secret powder" not in page and "Elm Hall" not in page
+    trips = page[page.index('id="ski-trips-title"'):page.index('id="ski-mountains-title"')]
+    assert "Crystal Mountain" not in trips                                        # the private trip
+    assert "Stevens Pass" in page and "parking reservation" in page               # drive and parking tips
+    assert 'href="/signup?sport=snow&amp;next=/?scope%3Dall%26sport%3Dsnow"' in page
+    assert "<title>Rides to the mountain: ski and snowboard trips · Sportive Circle</title>" in page
+    accounts.login("maya@uw.edu")
+    assert client.get("/ski").headers["Location"] == "/?scope=all&sport=snow"
+
+
+def test_signing_up_from_the_ski_page_picks_the_sport_and_lands_on_trips(app, accounts, client):
+    """FR-SKI-1: a sign-up that starts on /ski has Skiing / Snowboarding picked and ends on the trips."""
+    client.get("/signup?sport=snow&next=/?scope%3Dall%26sport%3Dsnow")
+    client.post("/signup", data={"full_name": "Ava Snow", "email": "ava@uw.edu", "password": "purple-and-gold",
+                                 "password2": "purple-and-gold", "birth_date": "2006-02-01", "grad_year": "2029"})
+    assert re.search(r'value="snow"[^>]*checked', client.get("/signup/sports").data.decode())
+    client.post("/signup/sports", data={"sports": ["snow", "climbing"]})
+    done = client.post("/verify", data={"code": accounts.code_for("ava@uw.edu")})
+    assert done.headers["Location"] == "/?scope=all&sport=snow"
+    with app.app_context():
+        assert {r[0] for r in get_db().execute("SELECT sport FROM user_sports")} == {"snow", "climbing"}
+
+
+def test_play_has_a_mountain_chip_in_ski_season(app, accounts, client, monkeypatch):
+    """FR-SKI-1: from December to April Play has a Mountain chip (trips to the mountain); not in summer."""
+    import sportive.events as events
+    person(accounts, "Maya")
+    monkeypatch.setattr(events, "now_local", lambda: datetime(2027, 1, 10, 12, 0))
+    page = client.get("/").data.decode()
+    assert '>Mountain</a>' in page and 'href="/?scope=all&amp;sport=snow"' in page
+    on = client.get("/?scope=all&sport=snow").data.decode()
+    assert re.search(r'class="chip is-on" href="/\?scope=all" aria-current="page">Mountain', on)
+    monkeypatch.setattr(events, "now_local", lambda: datetime(2027, 7, 10, 12, 0))
+    assert '>Mountain</a>' not in client.get("/").data.decode()

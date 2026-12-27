@@ -44,9 +44,9 @@ def test_clubs_for_you_until_you_follow_one(accounts, client, app):
     club = approved_club(app, "officer@uw.edu")
     accounts.logout()
     accounts.signup(email="fresh@uw.edu", sports=("running",))
-    assert "Clubs for you" in client.get("/feed").data.decode()
+    assert "Suggested for you" in client.get("/feed").data.decode()
     assert client.post(f"/clubs/{club}/follow", data={"next": "/feed"}).headers["Location"] == "/feed"
-    assert "Clubs for you" not in client.get("/feed").data.decode()
+    assert 'aria-label="Clubs"' not in client.get("/feed").data.decode()
 
 
 def test_try_it_out_sessions_welcome_new_people(accounts, client, app):

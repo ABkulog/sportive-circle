@@ -145,6 +145,21 @@ Feature: Games
     When "Jordan" joins Maya's trip and needs a ride
     Then "Jordan" sees "1 car seat open" on Maya's trip
 
+  @FR-SKI-1
+  Scenario: Instagram's link shows the trips to the mountain, not who's going
+    Given "Maya" posts a ski trip to "Stevens Pass" and is driving with 2 free seats
+    When a visitor opens the ski page
+    Then they see "Stevens Pass"
+    And they see "2 car seats open"
+    And they don't see "Maya"
+
+  @FR-FEED-41
+  Scenario: Home is about playing, not varsity news
+    When "Jordan" opens Home
+    Then they see "Coming up"
+    And they see "Post a game"
+    And they don't see "GoHuskies"
+
   @FR-EVT-27
   Scenario: One tap joins every week of a weekly game
     Given "Maya" hosts a basketball game every week for 5 weeks
