@@ -27,6 +27,15 @@
     <noscript><button class="btn btn-small btn-ghost">Show</button></noscript>
   </form>
 </nav>
+{% if not show and not sport %}
+{# Like Instagram's stories row: one tap to tonight's games, this weekend, the mountain, and your clubs #}
+<nav class="story-row" aria-label="Quick picks">
+  <a class="story" href="{{ url_for('events.feed', scope='all', when='today') }}"><span class="story-ring"><span class="story-face">{{ icon('clock') }}</span></span><span>Tonight</span></a>
+  <a class="story" href="{{ url_for('events.feed', scope='all', when='week') }}"><span class="story-ring"><span class="story-face">{{ icon('calendar') }}</span></span><span>This week</span></a>
+  {% if ski_season %}<a class="story" href="{{ url_for('events.feed', scope='all', sport=SKI_SPORT) }}"><span class="story-ring is-snow"><span class="story-face">{{ icon('snowboard') }}</span></span><span>Mountain</span></a>{% endif %}
+  {% for c in story_clubs %}<a class="story" href="{{ url_for('clubs.view', club_id=c.id) }}"><span class="story-ring is-club">{{ club_logo(c, 58) }}</span><span>{{ c.name }}</span></a>{% endfor %}
+</nav>
+{% endif %}
 {% if show %}<p class="muted small feed-find-club"><a href="{{ url_for('clubs.directory') }}">Find a club to follow →</a>{% if show == 'myclubs' %}<a href="{{ url_for('clubs.updates') }}">Manage my clubs</a>{% endif %}</p>{% endif %}
 
 {# The ＋ button (bottom right) opens this sheet, like Instagram's create: the feed itself starts with posts.
@@ -152,7 +161,9 @@
     <h2 id="this-week-title" class="home-section-title">Coming up{{ ' in ' ~ SPORTS[sport] if sport }}</h2>
     {% endif %}
     <div class="stack">{% for e in week %}{{ event_card(e) }}{% endfor %}</div>
-    <p class="muted small this-week-more"><a href="{{ url_for('events.feed', **({'sport': sport} if sport else ({'scope': 'all'} if others else {}))) }}">Every game on Play →</a></p>
+    <p class="muted small this-week-more coming-up-foot">
+      {% if ski_season and sport in (None, SKI_SPORT) %}<a class="btn btn-small btn-ghost btn-ski" href="{{ url_for('events.create', sport=SKI_SPORT) }}"><span class="ski-icons">{{ icon('skis') }}{{ icon('snowboard') }}</span>Post a ski &amp; snowboard trip</a>{% endif %}
+      <a href="{{ url_for('events.feed', **({'sport': sport} if sport else ({'scope': 'all'} if others else {}))) }}">Every game on Play →</a></p>
   </section>
 {% elif not paged and show != 'myclubs' %}{# nothing to join in two weeks: one line and a way to start something #}
   <section class="card coming-up-empty" aria-labelledby="this-week-title">

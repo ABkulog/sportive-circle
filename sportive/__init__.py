@@ -150,6 +150,8 @@ def _add_template_helpers(app):
     app.jinja_env.globals["people_posting"] = lambda: app.config.get("PEOPLE_POSTING", False)
     from .events import game_over
     app.jinja_env.globals["game_over"] = game_over
+    from .events import going_faces
+    app.jinja_env.globals["going_faces"] = going_faces  # faces on a game's card (_macros.event_card)
     # Snow when you open the site, December to March only (static/snow.js; FR-INFO-9)
     app.jinja_env.globals["snow_season"] = lambda: now_local().month in SNOW_MONTHS
     app.jinja_env.globals["poll_of"] = poll_of  # a post's poll, as the viewer sees it (feed/_cards.html)

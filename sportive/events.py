@@ -142,6 +142,30 @@ def spots_left(event):
     return max(event["max_players"] - event["going_count"] - event["extra_players"] - event["held_count"], 0)
 
 
+FACES = 3  # profile photos shown on a game's card
+
+
+def going_faces(event):
+    """Who's going, for the faces on a game's card: up to 3 (people with a photo first), and a line like
+    "Maya, Sam +2 going". Private and members-only games show nobody to outsiders, like their player list."""
+    if (event["is_private"] or event["members_only"]) and (g.get("user") is None or not can_see_inside(event)):
+        return [], ""
+    me = g.user["id"] if g.get("user") is not None else 0
+    rows = get_db().execute(
+        """SELECT u.id, u.full_name, u.avatar_updated FROM rsvps r JOIN users u ON u.id = r.user_id
+           WHERE r.event_id = ? AND u.suspended = 0
+             AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?)
+             AND u.id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)
+           ORDER BY u.avatar_updated IS NULL, r.created_at LIMIT ?""", (event["id"], me, me, FACES)).fetchall()
+    if not rows:
+        return [], ""
+    total = event["going_count"] + event["extra_players"]
+    ordered = sorted(rows, key=lambda row: row["id"] != me)  # "You" first
+    names = [("You" if row["id"] == me else row["full_name"].split()[0]) for row in ordered[:2]]
+    more = total - len(names)
+    return rows, ", ".join(names) + (f" +{more}" if more > 0 else "") + " going"
+
+
 def ride_note(event):
     """A ski trip's cars in a few words, for its card and page: "2 car seats open", "1 needs a ride", or "" when
     there's nothing to say. Private and members-only trips only tell the people inside."""

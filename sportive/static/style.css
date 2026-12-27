@@ -2130,6 +2130,24 @@ html, body { overflow-x: clip; }
 .coming-up-empty .home-section-title { margin-top: 0; }
 .coming-up-empty p { margin: 4px 0 0; }
 .coming-up-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px !important; }
+/* Faces on a game's card: who's going, like Instagram's "liked by" row */
+.faces { display: flex; align-items: center; margin: 6px 0 2px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.faces .avatar-img { box-shadow: 0 0 0 2px var(--bg); }
+.faces .avatar-img + .avatar-img { margin-left: -8px; }
+.faces span:last-child { margin-left: 8px; }
+/* The circles at the top of Home, like Instagram stories */
+.story-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px 12px; margin: 0 0 4px; }
+.story-row::-webkit-scrollbar { display: none; }
+.story { flex: none; width: 72px; display: grid; justify-items: center; gap: 5px; color: var(--text); font-size: .78rem; font-weight: 600; text-align: center; }
+.story > span:last-child { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-ring { width: 66px; height: 66px; border-radius: 50%; padding: 3px; display: grid; place-items: center;
+  background: conic-gradient(from 210deg, #4b2e83, #b7a57a, #e8d3a2, #4b2e83); }
+.story-ring.is-snow { background: conic-gradient(from 210deg, #6fa8dc, #cfe2f3, #ffffff, #6fa8dc); }
+.story-face { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--bg); color: var(--purple); }
+.story-face .icon { width: 28px; height: 28px; }
+.story-ring.is-club .club-logo, .story-ring.is-club .club-emoji { --size: 60px !important; box-shadow: 0 0 0 2px var(--bg); background: var(--surface); }
+.coming-up-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 /* "What's happening": nothing in your sports, so games in any sport, with one plain line saying so */
 .coming-up-note { margin: -4px 0 10px; }
 .clubs-for-you .pick-row + .pick-row { margin-top: 14px; }

@@ -132,6 +132,8 @@
         {{ e.starts_at|when }} <span class="dot">·</span> <span class="rel">{{ e.starts_at|relative }}</span>
       </div>
       <div class="event-meta">{{ place_name(e) if can_see_place(e) else "Place shown once you're in" }}</div>
+      {% set faces, faces_line = going_faces(e) %}
+      {% if faces %}<div class="faces">{% for p in faces %}{{ avatar(p.id, p.full_name, p.avatar_updated, 24) }}{% endfor %}<span>{{ faces_line }}</span></div>{% endif %}
       <div class="badges">
         {% set rides = ride_note(e) %}{% if rides %}<span class="badge badge-gold">{{ rides }}</span>{% endif %}
         {% if e.club_name %}<span class="badge badge-club">{{ e.club_name }}</span>{% endif %}
