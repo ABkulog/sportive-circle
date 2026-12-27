@@ -9,7 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import (auth, backups, digest, textutil, uwrec, clubs, db, events, feedback, mail, moderation, notifications, pages, parties, placecheck, placehours, posts, profile,
                phones, reminders, settings, sms, social, stats, unsubscribe, search, cleanup)
-from .constants import (SKI_SPORT, RIDES, MAX_RIDE_SEATS, TRIP_HOURS, TRIP_SPORTS, TRIP_START, SPORT_SPACE, DEFAULT_PLAYERS, LOCATIONS, OPEN_TO, OPEN_TO_BADGE, OPEN_TO_LABELS, PLACE_TIPS, SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS,
+from .constants import (SNOW_MONTHS, SKI_SPORT, RIDES, MAX_RIDE_SEATS, TRIP_HOURS, TRIP_SPORTS, TRIP_START, SPORT_SPACE, DEFAULT_PLAYERS, LOCATIONS, OPEN_TO, OPEN_TO_BADGE, OPEN_TO_LABELS, PLACE_TIPS, SKILL_LEVELS, CLUB_LEVELS, SPORT_EMOJI, SPORT_LOCATIONS,
                         MAX_PLAYERS, SPORT_TEAM_SIZES, SPORTS)
 from .photos import MAX_UPLOAD_MB
 from .timeutil import fmt_ago, fmt_clock, fmt_full, fmt_relative, fmt_when, now_local, same_day, to_db
@@ -150,6 +150,8 @@ def _add_template_helpers(app):
     app.jinja_env.globals["people_posting"] = lambda: app.config.get("PEOPLE_POSTING", False)
     from .events import game_over
     app.jinja_env.globals["game_over"] = game_over
+    # Snow when you open the site, December to March only (static/snow.js; FR-INFO-9)
+    app.jinja_env.globals["snow_season"] = lambda: now_local().month in SNOW_MONTHS
     app.jinja_env.globals["poll_of"] = poll_of  # a post's poll, as the viewer sees it (feed/_cards.html)
     app.jinja_env.globals.update(
         # forms and lists
