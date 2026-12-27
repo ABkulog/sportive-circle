@@ -1,14 +1,27 @@
 // Snow season (December to March): when you open Sportive Circle, a real snowfall for a few seconds. Three layers
 // of flakes (far ones small and slow, close ones big, soft and faster), some of them six-pointed crystals that spin,
 // a gust of wind that comes and goes, and a little snow settling along the bottom of the screen before it all melts
-// away. Once per visit (a new tab or opening the app again). Never in the way of a tap, and skipped for people who
+// away. It snows for 10 seconds even if you open other pages meanwhile, then fades. Once per visit (a new tab or
+// opening the app again). Never in the way of a tap, and skipped for people who
 // turned on "reduce motion" on their device.
 (function () {
   if (!document.body.hasAttribute("data-snow")) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // The snowfall keeps going while you tap around: each page picks it up where the last one left off, until it has
+  // snowed for 10 seconds and faded out. After that, nothing until your next visit (a new tab, or reopening the app).
+  const DURATION = 12000;             // 10 s of snow, then a 2 s fade
+  const FADE = 2000;
+  let already = 0;
   try {
-    if (sessionStorage.getItem("snow-shown")) return;
-    sessionStorage.setItem("snow-shown", "1");
+    const started = Number(sessionStorage.getItem("snow-started"));
+    if (sessionStorage.getItem("snow-shown") && !started) return;   // (shown before this change, in this visit)
+    if (started) {
+      already = Date.now() - started;
+      if (already < 0 || already >= DURATION) return;
+    } else {
+      sessionStorage.setItem("snow-started", String(Date.now()));
+      sessionStorage.setItem("snow-shown", "1");
+    }
   } catch (e) { /* private mode: just show it */ }
 
   const canvas = document.createElement("canvas");
@@ -80,8 +93,6 @@
   const looks = { sharp: dot(false), soft: dot(true), crystal: crystal() };
 
   const phone = width < 600;
-  const DURATION = 9000;              // snowing, then fading out over the last 1.5 s
-  const FADE = 1500;
   const count = phone ? 90 : 160;
   // far: small and slow; mid; near: big, soft, quick. Some crystals in the middle and near layers.
   const layers = [
@@ -131,13 +142,13 @@
   paintSky();
   window.addEventListener("resize", paintSky);
 
-  const began = performance.now();
+  const began = performance.now() - already;   // a page opened mid-snowfall carries on from the same moment
   let last = began;
   function frame(now) {
     const t = now - began;
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    const fade = t > DURATION - FADE ? Math.max(0, (DURATION - t) / FADE) : Math.min(1, t / 400);
+    const fade = t > DURATION - FADE ? Math.max(0, (DURATION - t) / FADE) : Math.min(1, t / 400);  // in at the start
     // a gust of wind from the left that builds and settles, on top of a gentle steady breeze
     const wind = 18 + Math.sin(t / 1400) * 30 + Math.max(0, Math.sin(t / 2600 - 0.8)) * 45;
 

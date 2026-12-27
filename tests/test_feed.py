@@ -377,6 +377,7 @@ def test_snow_falls_when_you_open_the_site_december_to_march(accounts, client, a
     assert "snow.js" not in client.get("/").data.decode()
     script = app.open_resource("static/snow.js").read().decode()
     assert "prefers-reduced-motion" in script and "sessionStorage" in script and "pointer-events" not in script
+    assert "snow-started" in script and "DURATION = 12000" in script   # 10 s across pages, then a 2 s fade
     css = app.open_resource("static/style.css").read().decode()
     assert ".snowfall { position: fixed; inset: 0;" in css and "pointer-events: none" in css.split(".snowfall {")[1].split("}")[0]
 
